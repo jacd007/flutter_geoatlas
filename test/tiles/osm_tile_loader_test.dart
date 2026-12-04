@@ -65,6 +65,7 @@ void main() {
       expect(downloader.requested, [server.urlFor(a), server.urlFor(b)]);
 
       downloader.succeed(server.urlFor(a), png);
+      await waitUntil(() => loader.imageFor(a) != null);
       await settle();
       expect(downloader.requested.last, server.urlFor(c));
       expect(loader.imageFor(a), isNotNull);
@@ -94,7 +95,7 @@ void main() {
     await tester.runAsync(() async {
       await disk.write(loader.keyOf(a), png, now.add(const Duration(days: 1)));
       loader.setNeeded(const [a]);
-      await settle();
+      await waitUntil(() => loader.imageFor(a) != null);
       expect(loader.imageFor(a), isNotNull);
       expect(downloader.requested, isEmpty);
     });
@@ -109,7 +110,7 @@ void main() {
         now.subtract(const Duration(days: 1)),
       );
       loader.setNeeded(const [a]);
-      await settle();
+      await waitUntil(() => loader.imageFor(a) != null);
       expect(loader.imageFor(a), isNotNull);
       expect(downloader.requested, [server.urlFor(a)]);
     });
@@ -174,7 +175,7 @@ void main() {
       loader.setNeeded(const [a]);
       await settle();
       downloader.succeed(server.urlFor(a), Uint8List.fromList([1, 2, 3]));
-      await settle();
+      await waitUntil(() => loader.statusOf(a) is! OsmTileLoading);
       expect(
         loader.statusOf(a),
         isA<OsmTileError>().having(
@@ -222,6 +223,7 @@ void main() {
       expect(loader.networkUnavailable.value, isTrue);
       // b gets the free slot and succeeds: the network is back.
       downloader.succeed(server.urlFor(b), png);
+      await waitUntil(() => !loader.networkUnavailable.value);
       await settle();
       expect(loader.networkUnavailable.value, isFalse);
       // a is requested again right away, without waiting its backoff.
