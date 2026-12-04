@@ -15,20 +15,24 @@ permissions:
 
 jobs:
   verify:
-    name: Verify on Flutter ${{ matrix.flutter }}
+    name: Verify on Flutter ${{ matrix.label }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        # The minimum declared in pubspec.yaml and the latest stable release.
-        flutter: ['3.47.x', 'stable']
+        include:
+          # The minimum declared in pubspec.yaml and the latest stable.
+          - label: 3.47 (minimum)
+            version: 3.47.x
+          - label: stable
+            version: any
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: ${{ matrix.flutter == 'stable' && '' || matrix.flutter }}
+          flutter-version: ${{ matrix.version }}
           cache: true
       - run: flutter --version
       - run: flutter pub get

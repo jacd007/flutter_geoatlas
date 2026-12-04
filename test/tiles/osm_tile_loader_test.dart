@@ -26,6 +26,13 @@ void main() {
   Future<void> settle() =>
       Future<void>.delayed(const Duration(milliseconds: 20));
 
+  /// Waits (real time) until [done] holds, for slow CI machines.
+  Future<void> waitUntil(bool Function() done) async {
+    for (var i = 0; i < 250 && !done(); i++) {
+      await settle();
+    }
+  }
+
   Future<void> setUpLoader(WidgetTester tester, {int concurrency = 4}) async {
     png = (await tester.runAsync(TestImages.png))!;
     downloader = FakeTileDownloader();
@@ -186,7 +193,8 @@ void main() {
       loader.setNeeded(const [a]);
       await settle();
       downloader.succeed(server.urlFor(a), bomb);
-      await settle();
+      // Decoding the header of a large PNG can take a while on CI.
+      await waitUntil(() => loader.statusOf(a) is! OsmTileLoading);
       expect(loader.imageFor(a), isNull);
       expect(
         loader.statusOf(a),
