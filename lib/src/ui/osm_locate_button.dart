@@ -9,7 +9,8 @@ import '../map/osm_map_scope.dart';
 import 'osm_map_button.dart';
 
 /// Button that centers the map on the user and resumes following them.
-/// While the map follows the user the icon is [followingIcon] in the
+/// While `OsmMapController.isFollowingUser` is `true` (initially, and after
+/// a tap here; gestures clear it) the icon is [followingIcon] in the
 /// theme's primary color; otherwise it is [icon].
 ///
 /// Pairs with `OsmUserLocationLayer(follow: OsmUserLocationFollow.always)`,

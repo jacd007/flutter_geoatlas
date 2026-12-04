@@ -1,6 +1,8 @@
 part of 'osm_map_event.dart';
 
-/// The map was tapped (or clicked) somewhere that is not a marker.
+/// The map was tapped (or clicked) anywhere except on a marker with a tap
+/// callback (`OsmMarker.onTap` or `OsmMarkerLayer.onMarkerTap`) or on an
+/// `OsmMapOverlay` control.
 ///
 /// Arrives after the double-tap timeout, so a double tap does not also
 /// produce taps.

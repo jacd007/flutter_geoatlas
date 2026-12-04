@@ -9,10 +9,15 @@ class MapLegend extends StatelessWidget implements OsmMapOverlay {
 
   @override
   Widget build(BuildContext context) {
-    final zoom = OsmMapScope.of(context).controller.zoom;
+    final controller = OsmMapScope.of(context).controller;
     return Align(
       alignment: Alignment.topLeft,
-      child: Card(child: Text('Zoom ${zoom.toStringAsFixed(1)}')),
+      // The scope does not rebuild on camera moves: listen to the controller.
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) =>
+            Card(child: Text('Zoom ${controller.zoom.toStringAsFixed(1)}')),
+      ),
     );
   }
 }

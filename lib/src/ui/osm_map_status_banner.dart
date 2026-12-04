@@ -43,7 +43,8 @@ class OsmMapStatusBanner extends StatelessWidget implements OsmMapOverlay {
   /// Builds a custom banner for the given issue instead of the default one.
   final Widget Function(BuildContext context, OsmMapIssue issue)? builder;
 
-  /// Issues in display order: location problems first.
+  /// The issue to show: the first location issue, otherwise the tiles
+  /// issue, or `null` when there is none.
   static OsmMapIssue? mostImportant(List<OsmMapIssue> issues) {
     for (final issue in issues) {
       if (issue is! OsmMapTilesUnavailable) return issue;

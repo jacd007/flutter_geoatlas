@@ -8,7 +8,7 @@ part 'gps_position_timeout.dart';
 part 'gps_position_unavailable.dart';
 
 /// Outcome of asking for the device location. Sealed, so a `switch` must
-/// handle every case and no exception handling is needed:
+/// handle every case and no `try`/`catch` is needed for them:
 ///
 /// ```dart
 /// switch (await GpsLocator.instance.getCurrentPosition()) {

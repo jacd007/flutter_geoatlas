@@ -158,6 +158,14 @@ void main() {
       );
     });
 
+    test('other permission errors return the current status', () async {
+      answer((call) {
+        if (call.method == 'checkPermission') return 'denied';
+        throw PlatformException(code: 'ALREADY_REQUESTING');
+      });
+      expect(await platform.requestPermission(), const GpsPermissionDenied());
+    });
+
     test('missing Info.plist description becomes a clear StateError', () {
       answer((_) => throw PlatformException(code: 'MISSING_USAGE_DESCRIPTION'));
       expect(platform.requestPermission(), throwsStateError);

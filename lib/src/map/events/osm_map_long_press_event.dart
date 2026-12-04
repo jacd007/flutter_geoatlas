@@ -1,6 +1,7 @@
 part of 'osm_map_event.dart';
 
-/// The map was pressed and held somewhere that is not a marker.
+/// The map was pressed and held, anywhere except on an `OsmMapOverlay`
+/// control (long presses on markers are reported too).
 final class OsmMapLongPressEvent extends OsmMapEvent {
   /// Creates the event.
   const OsmMapLongPressEvent({

@@ -59,7 +59,9 @@ final class GpsMethodChannelPlatform extends GpsPlatform {
           'shows the permission dialog.',
         );
       }
-      rethrow;
+      // Any other platform problem: report the current state rather than
+      // throwing, so callers only ever deal with a status.
+      return checkPermission();
     }
   }
 

@@ -9,8 +9,9 @@ Scaffold(body: OsmMap.simple(followUser: true));
 ```
 
 That line shows an interactive OpenStreetMap map that asks for location
-permission, centers on the user, follows them, and has zoom buttons, a
+permission, centers on the user and follows them, with zoom buttons, a
 "my location" button and a banner for permission or connection problems.
+(`followUser` is `true` by default; it is written out here for clarity.)
 
 ## Features
 
@@ -21,12 +22,14 @@ permission, centers on the user, follows them, and has zoom buttons, a
 - **User location**: blue dot, accuracy circle at real scale, heading
   sector driven by the compass, smooth motion, follow mode.
 - **GPS**: permissions, one-shot position, streams with distance and time
-  filters, compass. Results are sealed classes: no exceptions to catch.
+  filters, compass. Positions and permission statuses are sealed classes:
+  a `switch` handles every outcome.
 - **Geodesy**: Vincenty and Haversine distances, bearings, destinations,
   midpoints, bounds, Web Mercator and tile math.
 - **Fast**: moving the map only repaints; tiles are cached in memory and
   on disk; off-screen work is skipped.
-- **Safe**: validated tile URLs, TLS always on, size and time limits on
+- **Safe**: validated tile URLs, HTTPS required (plain HTTP only when you
+  opt in), TLS certificates always validated, size and time limits on
   downloads, validated native data, no coordinates in logs.
 
 ## Platform support
@@ -64,6 +67,14 @@ Minimums: Android 7.0 (API 24), iOS 15, macOS 12, Flutter 3.47.
 ```yaml
 dependencies:
   flutter_geoatlas: ^0.1.0
+```
+
+Until the first version is on pub.dev, depend on the repository instead:
+
+```yaml
+dependencies:
+  flutter_geoatlas:
+    git: https://github.com/jacd007/flutter_geoatlas
 ```
 
 The map controls use Material icons, which ship with Flutter. Keep
@@ -143,6 +154,14 @@ Scaffold(body: OsmMap.simple(followUser: true));
 `OsmMap.simple` accepts a few options, and extra layers that are drawn
 between the tiles and the user position:
 
+- `followUser` (default `true`): center on the user at `followZoom`
+  (default 16) and keep following them. The "my location" button is shown
+  only in this mode.
+- `showUserLocation` (default `true`): show the user position without
+  following. It only matters with `followUser: false`.
+- `showZoomButtons` and `showStatusBanner` (default `true`), `tileServer`
+  (default OpenStreetMap) and `messages` (banner texts).
+
 ```dart
 OsmMap.simple(
   followUser: true,
@@ -179,7 +198,7 @@ OsmMap(
     const OsmMarkerLayer(
       markers: [OsmMarker(position: GeoLatLng(40.4169, -3.7035))],
     ),
-    const OsmUserLocationLayer(follow: OsmUserLocationFollow.once),
+    const OsmUserLocationLayer(follow: OsmUserLocationFollow.always),
     const OsmZoomButtons(),
     const OsmLocateButton(),
     const OsmMapStatusBanner(),
@@ -266,7 +285,7 @@ are cached per list. Create a new list instead.
 
 ```dart
 OsmUserLocationLayer(
-  follow: OsmUserLocationFollow.always, // Until the user drags the map.
+  follow: OsmUserLocationFollow.always, // Until the user pans or zooms.
   followZoom: 17,
   settings: const GpsSettings(
     accuracy: GpsAccuracy.best,
@@ -285,19 +304,25 @@ OsmUserLocationLayer(
 - The heading sector follows the **compass** when the device has one, and
   otherwise the GPS direction of travel (only known while moving).
 - With `OsmUserLocationFollow.always` the map follows the user until they
-  move it by hand; an `OsmLocateButton` (or
-  `controller.isFollowingUser.value = true`) resumes following.
-- GPS and compass pause while the app is in the background.
+  pan or zoom it themselves (drag, pinch, double tap, mouse wheel or
+  keyboard); the zoom buttons do not stop it. An `OsmLocateButton` centers
+  the map at once and resumes following. Setting
+  `controller.isFollowingUser.value = true` resumes it from the next
+  position update.
+- The layer pauses GPS and compass while the app is in the background.
+  Streams you open yourself with `GpsLocator.watchPosition` keep running
+  until you cancel them.
 - Permission problems and "location off" are reported to
   `controller.issues`; an `OsmMapStatusBanner` explains them with a button to
-  fix them.
+  fix them. On the web the button cannot open the browser settings; users
+  change the permission in the site settings.
 
 ## Controls and overlays
 
-`OsmZoomButtons`, `OsmLocateButton` and `OsmMapStatusBanner` use Material
-icons and take their colors from your app's `Theme` (dark mode included).
-Every icon can be replaced; for Cupertino icons add the `cupertino_icons`
-package to your app:
+`OsmZoomButtons` and `OsmLocateButton` use Material icons and take their
+colors from your app's `Theme` (dark mode included). Every icon can be
+replaced; for Cupertino icons add the `cupertino_icons` package to your
+app:
 
 ```dart
 OsmZoomButtons(
@@ -310,12 +335,20 @@ OsmLocateButton(
 ),
 ```
 
-Banner texts come in English (`OsmMapStatusMessages()`) and Spanish
+`OsmMapStatusBanner` is a fixed dark card; use its `builder` for your own
+look. Its texts come in English (`OsmMapStatusMessages()`) and Spanish
 (`OsmMapStatusMessages.spanish()`), or pass your own.
+
+The "my location" icon shows the following state while
+`controller.isFollowingUser` is `true`. That flag starts as `true` and
+gestures clear it, so use the button with
+`OsmUserLocationFollow.always`.
 
 Your own controls should implement `OsmMapOverlay`: overlays sit above the
 map gestures, so their taps respond at once and never move the map.
-`OsmMapScope.of(context)` gives any layer the controller and map size:
+`OsmMapScope.of(context)` gives any layer the controller and map size.
+The scope does not rebuild on camera moves; listen to the controller when
+you need them:
 
 ```dart
 /// A legend in the top-left corner. Implementing OsmMapOverlay puts it
@@ -325,10 +358,15 @@ class MapLegend extends StatelessWidget implements OsmMapOverlay {
 
   @override
   Widget build(BuildContext context) {
-    final zoom = OsmMapScope.of(context).controller.zoom;
+    final controller = OsmMapScope.of(context).controller;
     return Align(
       alignment: Alignment.topLeft,
-      child: Card(child: Text('Zoom ${zoom.toStringAsFixed(1)}')),
+      // The scope does not rebuild on camera moves: listen to the controller.
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) =>
+            Card(child: Text('Zoom ${controller.zoom.toStringAsFixed(1)}')),
+      ),
     );
   }
 }
@@ -366,8 +404,9 @@ frame) and `OsmMapMoveEndEvent`. Each move says whether it came from a
 
 ## GPS without a map
 
-Every call returns a sealed class, so a `switch` must handle every case and
-there are no exceptions to catch:
+Positions and permission statuses are sealed classes, so a `switch`
+handles every outcome without `try`/`catch`. Only setup mistakes throw: a
+missing `Info.plist` key raises a `StateError` that says which one.
 
 ```dart
 switch (await GpsPermission.ensureGranted()) {
@@ -448,8 +487,8 @@ print(bounds.contains(halfway));
 
 `distanceBetween` uses Vincenty's formula on the WGS84 ellipsoid
 (sub-millimeter accuracy) and falls back to Haversine for nearly antipodal
-points. Bearings, destinations and midpoints use a spherical model (about
-0.5 % error).
+points. Bearings, destinations and midpoints use a spherical model:
+positions and distances are within about 0.5 %.
 
 ## Tile servers and the OpenStreetMap policy
 
@@ -459,12 +498,16 @@ are run by volunteers. Their
 applies to your app. The package already follows it:
 
 - Requests carry a User-Agent built from your app id
-  (`com.example.app flutter_geoatlas/0.1.0 ...`).
+  (`com.example.app flutter_geoatlas/0.1.0 ...`). On the web the browser
+  sets its own User-Agent and sends the page as `Referer`, which the policy
+  accepts.
 - The attribution "© OpenStreetMap contributors" is shown. Only hide it
   (`showAttribution: false`) if you show it elsewhere.
-- Cache headers are honored, and tiles are cached on disk (100 MB).
-- At most 6 downloads at once and 2 rings of preloaded tiles: no bulk
-  downloading.
+- Cache headers are honored, and tiles are cached on disk (100 MB); on the
+  web the browser's HTTP cache stores them.
+- By default 4 downloads at once and 1 ring of preloaded tiles around the
+  screen. Even when raised, a layer never exceeds 6 downloads and 2 rings:
+  no bulk downloading.
 
 For heavy traffic, use a commercial provider or your own server:
 
@@ -547,8 +590,8 @@ For tiles, pass `downloader`, `diskCache: const OsmTileNoDiskCache()` and
 ## Migrating from flutter_map, latlong2 and geolocator
 
 Names keep the words you know, with a prefix that says where they belong:
-`Geo` (coordinates), `Osm` (map) and `Gps` (location). Both packages can be
-imported in the same file while you migrate.
+`Geo` (coordinates), `Osm` (map) and `Gps` (location). Any of those
+packages can be imported alongside flutter_geoatlas while you migrate.
 
 | Before | flutter_geoatlas |
 |---|---|
@@ -559,7 +602,7 @@ imported in the same file while you migrate.
 | `MapOptions(initialCenter:, initialZoom:)` | `OsmMapOptions(initialCamera: OsmMapCamera(center:, zoom:))` |
 | `MapController.move(center, zoom)` | `OsmMapController.moveTo(center:, zoom:)` or `animateTo` |
 | `MapCamera` | `OsmMapCamera` |
-| `TileLayer(urlTemplate:, userAgentPackageName:)` | `OsmTileLayer(server: OsmTileServer(urlTemplate:, userAgent:))` |
+| `TileLayer(urlTemplate:, userAgentPackageName:)` | `OsmTileLayer(server: OsmTileServer(urlTemplate:))` (User-Agent automatic) |
 | `MarkerLayer` / `Marker(point:, child:)` | `OsmMarkerLayer` / `OsmMarker(position:, child:)` |
 | `PolylineLayer` / `Polyline` | `OsmPolylineLayer` / `OsmPolyline` |
 | `PolygonLayer` / `Polygon` | `OsmPolygonLayer` / `OsmPolygon` |
@@ -588,7 +631,8 @@ Differences to keep in mind:
   phone faces comes from `GpsCompass`.
 - **Permissions on Android** are already in the package manifest.
 - **User-Agent**: no `userAgentPackageName` is needed; it is built from your
-  app id.
+  app id. `OsmTileServer(userAgent:)` replaces the whole header, so only use
+  it when you need a specific value.
 
 ## Limitations and roadmap
 
@@ -597,9 +641,12 @@ Differences to keep in mind:
 - Raster tiles only (no vector tiles) and no offline region download.
 - Desktop computers usually locate through Wi-Fi or IP, so accuracy is
   often hundreds of meters.
-- Taps on markers wait for the double-tap timeout (about 300 ms), because a
-  double tap on a marker zooms the map. Controls marked as `OsmMapOverlay`
-  respond at once.
+- Taps on the map, markers and shapes wait for the double-tap timeout
+  (about 300 ms), because a double tap zooms the map. Controls marked as
+  `OsmMapOverlay` respond at once.
+- On desktop browsers `GpsCompass.isAvailable()` usually returns `true` (the
+  browser supports orientation events) although there is no compass, so no
+  heading ever arrives.
 
 ## License
 

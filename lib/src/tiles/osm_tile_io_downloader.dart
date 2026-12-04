@@ -68,7 +68,10 @@ final class OsmTileIoDownloader implements OsmTileDownloader {
       return await _download(url, inner);
     } on OsmTileDownloadException {
       if (timedOut) {
-        throw const OsmTileDownloadException('Download took too long');
+        throw const OsmTileDownloadException(
+          'Download took too long',
+          isNetworkFailure: true,
+        );
       }
       rethrow;
     } finally {
@@ -88,9 +91,15 @@ final class OsmTileIoDownloader implements OsmTileDownloader {
       try {
         request = await _client.getUrl(current).timeout(timeout);
       } on TimeoutException {
-        throw const OsmTileDownloadException('Connection timed out');
+        throw const OsmTileDownloadException(
+          'Connection timed out',
+          isNetworkFailure: true,
+        );
       } on IOException catch (error) {
-        throw OsmTileDownloadException('Network error: ${error.runtimeType}');
+        throw OsmTileDownloadException(
+          'Network error: ${error.runtimeType}',
+          isNetworkFailure: true,
+        );
       }
       cancelToken.onCancel(() => request.abort());
       request
@@ -106,10 +115,16 @@ final class OsmTileIoDownloader implements OsmTileDownloader {
         response = await request.close().timeout(timeout);
       } on TimeoutException {
         request.abort();
-        throw const OsmTileDownloadException('Response timed out');
+        throw const OsmTileDownloadException(
+          'Response timed out',
+          isNetworkFailure: true,
+        );
       } on IOException catch (error) {
         _throwIfCancelled(cancelToken);
-        throw OsmTileDownloadException('Network error: ${error.runtimeType}');
+        throw OsmTileDownloadException(
+          'Network error: ${error.runtimeType}',
+          isNetworkFailure: true,
+        );
       }
 
       if (response.isRedirect) {
@@ -177,10 +192,16 @@ final class OsmTileIoDownloader implements OsmTileDownloader {
         }
       }
     } on TimeoutException {
-      throw const OsmTileDownloadException('Download timed out');
+      throw const OsmTileDownloadException(
+        'Download timed out',
+        isNetworkFailure: true,
+      );
     } on IOException catch (error) {
       _throwIfCancelled(cancelToken);
-      throw OsmTileDownloadException('Network error: ${error.runtimeType}');
+      throw OsmTileDownloadException(
+        'Network error: ${error.runtimeType}',
+        isNetworkFailure: true,
+      );
     }
     return builder.takeBytes();
   }

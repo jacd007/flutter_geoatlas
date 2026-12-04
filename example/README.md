@@ -3,7 +3,7 @@
 Three screens:
 
 - **OsmMap.simple** (home): the one-line map that follows the user.
-- **Layers**: tiles, an area, a dashed route, markers with a
+- **Layers**: tiles, an area, a route, markers with a
   `markerBuilder`, the user position and zoom buttons. Tap shapes and
   markers, or long-press the map.
 - **GPS demo**: permission, single position and position stream, without a

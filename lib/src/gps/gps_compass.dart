@@ -12,10 +12,12 @@ import 'platform/gps_platform.dart';
 /// ```
 ///
 /// Available on Android and iOS devices with a magnetometer and in mobile
-/// browsers. Not available on macOS, most desktops or simulators. Readings
-/// follow the screen orientation, so "up" on screen is the heading.
+/// browsers. Not available on macOS or simulators. Readings follow the
+/// screen orientation, so "up" on screen is the heading.
 abstract final class GpsCompass {
-  /// Whether this device has a compass.
+  /// Whether this device has a compass. On the web it only says whether the
+  /// browser supports orientation events: desktop browsers usually return
+  /// `true` but never send readings.
   static Future<bool> isAvailable() async {
     try {
       return await GpsPlatform.instance.isCompassAvailable();

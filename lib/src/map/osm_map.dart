@@ -53,10 +53,17 @@ class OsmMap extends StatefulWidget {
   /// OsmMap.simple(followUser: true)
   /// ```
   ///
-  /// With [followUser] the map centers on the user at [followZoom] and keeps
-  /// following them until they move the map by hand; the "my location"
-  /// button resumes it. Extra [layers] (markers, routes...) are drawn
-  /// between the tiles and the user position.
+  /// * [followUser] (default `true`): center on the user at [followZoom]
+  ///   and keep following them until they pan or zoom the map themselves.
+  ///   The "my location" button, which resumes following, is shown only in
+  ///   this mode.
+  /// * [showUserLocation]: show the user position without following. It
+  ///   only matters with `followUser: false`.
+  /// * [showZoomButtons], [showStatusBanner], [tileServer] (default
+  ///   OpenStreetMap) and [messages] (banner texts).
+  ///
+  /// Extra [layers] (markers, routes...) are drawn between the tiles and the
+  /// user position.
   OsmMap.simple({
     super.key,
     bool followUser = true,

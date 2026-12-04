@@ -34,8 +34,8 @@ class OsmPolylineLayer extends StatefulWidget {
   /// Called with the topmost line within [hitTolerance] pixels of a map tap.
   final void Function(OsmPolyline polyline, GeoLatLng position)? onTap;
 
-  /// How close to a line (in logical pixels, beyond its half width) a tap
-  /// still counts as hitting it.
+  /// How close to a line (in logical pixels, beyond its half width and
+  /// border) a tap still counts as hitting it.
   final double hitTolerance;
 
   @override

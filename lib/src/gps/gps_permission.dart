@@ -27,9 +27,12 @@ abstract final class GpsPermission {
   /// returns the resulting status.
   ///
   /// On iOS, macOS and the web the dialog only appears once; after that
-  /// this returns [GpsPermissionDeniedForever] without asking. On iOS and
-  /// macOS it throws a [StateError] when the app's Info.plist lacks the
-  /// location usage description.
+  /// this returns [GpsPermissionDeniedForever] without asking. Concurrent
+  /// calls share the same dialog and answer. When the dialog cannot be shown
+  /// (for example on Android with no visible screen) it returns the current
+  /// status. The only error is a setup mistake: on iOS and macOS it throws a
+  /// [StateError] when the app's Info.plist lacks the location usage
+  /// description.
   static Future<GpsPermissionStatus> request() async {
     final platform = GpsPlatform.instance;
     if (!await platform.isLocationServiceEnabled()) {
@@ -46,8 +49,9 @@ abstract final class GpsPermission {
   }
 
   /// Opens this app's page in the system settings, where the user can change
-  /// a [GpsPermissionDeniedForever]. Returns `false` when the platform
-  /// cannot open it (for example on the web).
+  /// a [GpsPermissionDeniedForever]. On macOS it opens Privacy > Location
+  /// Services. Returns `false` when the platform cannot open it (for
+  /// example on the web).
   static Future<bool> openAppSettings() =>
       GpsPlatform.instance.openAppSettings();
 

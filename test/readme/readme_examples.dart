@@ -40,7 +40,7 @@ abstract final class ReadmeExamples {
           const OsmMarkerLayer(
             markers: [OsmMarker(position: GeoLatLng(40.4169, -3.7035))],
           ),
-          const OsmUserLocationLayer(follow: OsmUserLocationFollow.once),
+          const OsmUserLocationLayer(follow: OsmUserLocationFollow.always),
           const OsmZoomButtons(),
           const OsmLocateButton(),
           const OsmMapStatusBanner(),
@@ -116,7 +116,7 @@ abstract final class ReadmeExamples {
   static Widget userLocation() =>
       // readme:user-location
       OsmUserLocationLayer(
-        follow: OsmUserLocationFollow.always, // Until the user drags the map.
+        follow: OsmUserLocationFollow.always, // Until the user pans or zooms.
         followZoom: 17,
         settings: const GpsSettings(
           accuracy: GpsAccuracy.best,

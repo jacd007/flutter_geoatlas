@@ -216,7 +216,8 @@ void main() {
       tester,
     ) async {
       final downloader = FakeTileDownloader(
-        autoRespond: (_) => const OsmTileDownloadException('offline'),
+        autoRespond: (_) =>
+            const OsmTileDownloadException('offline', isNetworkFailure: true),
       );
       await TestMap.pump(
         tester,

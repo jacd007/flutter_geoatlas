@@ -57,6 +57,8 @@ final class OsmTileWebDownloader implements OsmTileDownloader {
     } on Object {
       throw OsmTileDownloadException(
         cancelToken.isCancelled ? 'Cancelled' : 'Network or CORS error',
+        // The browser does not say which; both mean no usable answer.
+        isNetworkFailure: !cancelToken.isCancelled,
       );
     }
     // Redirects are followed by the browser; only accept a final URL on the
@@ -103,7 +105,10 @@ final class OsmTileWebDownloader implements OsmTileDownloader {
           .toDart;
       bytes = buffer.toDart.asUint8List();
     } on Object {
-      throw const OsmTileDownloadException('Download interrupted');
+      throw const OsmTileDownloadException(
+        'Download interrupted',
+        isNetworkFailure: true,
+      );
     }
     if (bytes.length > maxBytes) {
       throw const OsmTileDownloadException('Tile too large');

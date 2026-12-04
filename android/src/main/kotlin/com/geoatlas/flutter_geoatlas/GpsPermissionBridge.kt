@@ -17,7 +17,8 @@ class GpsPermissionBridge(private val context: Context) :
     /** Current activity, needed to show the dialog. Null in the background. */
     var activity: Activity? = null
 
-    private var pendingResult: MethodChannel.Result? = null
+    // Every caller waiting for the dialog gets its answer.
+    private val pendingResults = mutableListOf<MethodChannel.Result>()
     private val preferences =
         context.getSharedPreferences("flutter_geoatlas", Context.MODE_PRIVATE)
 
@@ -46,14 +47,14 @@ class GpsPermissionBridge(private val context: Context) :
         }
         val current = activity
         if (current == null) {
-            result.error("NO_ACTIVITY", "Location permission needs a foreground activity", null)
+            // No visible screen to show the dialog on: report the current
+            // state instead of failing.
+            result.success(check())
             return
         }
-        if (pendingResult != null) {
-            result.error("ALREADY_REQUESTING", "A permission request is already showing", null)
-            return
-        }
-        pendingResult = result
+        pendingResults.add(result)
+        // A dialog is already showing: this caller shares its answer.
+        if (pendingResults.size > 1) return
         preferences.edit().putBoolean(KEY_ASKED, true).apply()
         // Always asked, even when check() says deniedForever: if the system
         // still shows the dialog the user gets it, otherwise it returns at once.
@@ -66,9 +67,10 @@ class GpsPermissionBridge(private val context: Context) :
         grantResults: IntArray,
     ): Boolean {
         if (requestCode != REQUEST_CODE) return false
-        val pending = pendingResult ?: return true
-        pendingResult = null
-        pending.success(check())
+        val status = check()
+        val waiting = pendingResults.toList()
+        pendingResults.clear()
+        waiting.forEach { it.success(status) }
         return true
     }
 

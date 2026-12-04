@@ -19,7 +19,7 @@ import 'vincenty_formula.dart';
 /// [distanceBetween] uses the ellipsoidal Vincenty formula (sub-millimeter
 /// accuracy) and falls back to [haversine] for nearly antipodal points,
 /// where Vincenty does not converge. Bearings, destinations and midpoints
-/// use a spherical Earth model, which is accurate to about 0.5 %.
+/// use a spherical Earth model: positions and distances within about 0.5 %.
 abstract final class GeoCalculator {
   /// Mean Earth radius in meters (IUGG), used by the spherical formulas.
   static const double earthRadiusMeters = 6371008.8;

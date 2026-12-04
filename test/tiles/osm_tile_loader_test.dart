@@ -208,7 +208,7 @@ void main() {
       await settle();
       downloader.fail(
         server.urlFor(a),
-        const OsmTileDownloadException('offline'),
+        const OsmTileDownloadException('offline', isNetworkFailure: true),
       );
       await settle();
       expect(loader.networkUnavailable.value, isTrue);

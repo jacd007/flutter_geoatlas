@@ -78,8 +78,9 @@ final class OsmTileLoader extends ChangeNotifier {
   bool _disposed = false;
   bool _notifyScheduled = false;
 
-  /// `true` after a download failed with no answer from the server (no
-  /// connection, DNS or TLS failure); `false` again after one succeeds.
+  /// `true` after a download failed because the server could not be
+  /// reached ([OsmTileDownloadException.isNetworkFailure]); `false` again
+  /// after a download succeeds.
   ValueListenable<bool> get networkUnavailable => _networkUnavailable;
 
   /// Number of loads running.
@@ -247,7 +248,7 @@ final class OsmTileLoader extends ChangeNotifier {
     final attempts = (_attempts[key] ?? 0) + 1;
     _attempts[key] = attempts;
     final transient = error is OsmTileDownloadException && error.isTransient;
-    if (error is OsmTileDownloadException && error.statusCode == null) {
+    if (error is OsmTileDownloadException && error.isNetworkFailure) {
       _networkUnavailable.value = true;
     }
     final delay = transient
@@ -281,7 +282,7 @@ final class OsmTileLoader extends ChangeNotifier {
     _errors.removeWhere(
       (_, error) =>
           error.error is OsmTileDownloadException &&
-          (error.error as OsmTileDownloadException).statusCode == null,
+          (error.error as OsmTileDownloadException).isNetworkFailure,
     );
     _rebuildQueue();
   }

@@ -1,7 +1,7 @@
 name: flutter_geoatlas
 description: >-
-  OpenStreetMap maps and device GPS for Flutter in one package: tile
-  rendering, markers, polylines, geodesy and location. Zero dependencies.
+  OpenStreetMap maps and device GPS for Flutter: tiles, markers, polylines,
+  polygons, user location, compass and geodesy. Zero third-party dependencies.
 version: 0.1.0
 # Remove when ready to publish on pub.dev.
 publish_to: none

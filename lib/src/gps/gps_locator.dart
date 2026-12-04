@@ -52,8 +52,9 @@ final class GpsLocator {
   /// One fresh position.
   ///
   /// When [requestPermission] is `true` (the default) and the app has not
-  /// been allowed yet, the system dialog is shown first. Never throws:
-  /// every outcome is a [GpsPositionResult].
+  /// been allowed yet, the system dialog is shown first. Every outcome,
+  /// including a missing permission or a timeout, is a [GpsPositionResult];
+  /// only setup mistakes throw (see [GpsPermission.request]).
   Future<GpsPositionResult> getCurrentPosition({
     GpsAccuracy accuracy = GpsAccuracy.high,
     Duration timeout = const Duration(seconds: 20),

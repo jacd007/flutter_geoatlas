@@ -65,6 +65,40 @@ void main() {
     );
   });
 
+  test(
+    'answers the package rejects are permanent, not network failures',
+    () async {
+      respond = (request) => request.response
+        ..headers.contentType = ContentType.html
+        ..write('<html>')
+        ..close();
+      await expectLater(
+        download('/x.png'),
+        throwsA(
+          isA<OsmTileDownloadException>()
+              .having((e) => e.isNetworkFailure, 'isNetworkFailure', isFalse)
+              .having((e) => e.isTransient, 'isTransient', isFalse),
+        ),
+      );
+    },
+  );
+
+  test('an unreachable server is a transient network failure', () async {
+    final port = server.port;
+    await server.close(force: true);
+    await expectLater(
+      downloader.download(
+        Uri.parse('http://127.0.0.1:$port/x.png'),
+        OsmTileCancelToken(),
+      ),
+      throwsA(
+        isA<OsmTileDownloadException>()
+            .having((e) => e.isNetworkFailure, 'isNetworkFailure', isTrue)
+            .having((e) => e.isTransient, 'isTransient', isTrue),
+      ),
+    );
+  });
+
   test('404 is a permanent failure, 500 and 429 are transient', () async {
     for (final (status, transient) in [
       (404, false),
@@ -200,6 +234,7 @@ void main() {
       throwsA(
         isA<OsmTileDownloadException>()
             .having((e) => e.message, 'message', contains('too long'))
+            .having((e) => e.isNetworkFailure, 'isNetworkFailure', isTrue)
             .having((e) => e.isTransient, 'isTransient', isTrue),
       ),
     );
