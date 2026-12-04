@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Map tiles are downloaded over the network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Device location. Apps that only want approximate location can drop
+         FINE with tools:node="remove" in their own manifest. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+</manifest>

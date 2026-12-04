@@ -1,0 +1,46 @@
+name: flutter_geoatlas
+description: >-
+  OpenStreetMap maps and device GPS for Flutter in one package: tile
+  rendering, markers, polylines, geodesy and location. Zero dependencies.
+version: 0.1.0
+# Remove when ready to publish on pub.dev.
+publish_to: none
+repository: https://github.com/jacd007/flutter_geoatlas
+issue_tracker: https://github.com/jacd007/flutter_geoatlas/issues
+
+topics:
+  - maps
+  - openstreetmap
+  - gps
+  - location
+  - geolocation
+
+environment:
+  sdk: ^3.13.7
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.geoatlas.flutter_geoatlas
+        pluginClass: FlutterGeoatlasPlugin
+      ios:
+        pluginClass: FlutterGeoatlasPlugin
+        sharedDarwinSource: true
+      macos:
+        pluginClass: FlutterGeoatlasPlugin
+        sharedDarwinSource: true
+      web:
+        pluginClass: FlutterGeoatlasWeb
+        fileName: src/web/flutter_geoatlas_web.dart

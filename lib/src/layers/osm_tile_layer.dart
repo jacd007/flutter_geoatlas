@@ -1,0 +1,184 @@
+import 'package:flutter/widgets.dart';
+
+import '../map/issues/osm_map_issue.dart';
+import '../map/osm_map_controller.dart';
+import '../map/osm_map_scope.dart';
+import '../projection/osm_tile_calculator.dart';
+import '../tiles/osm_tile_defaults.dart'
+    if (dart.library.js_interop) '../tiles/osm_tile_defaults_web.dart';
+import '../tiles/osm_tile_disk_cache.dart';
+import '../tiles/osm_tile_downloader.dart';
+import '../tiles/osm_tile_loader.dart';
+import '../tiles/osm_tile_memory_cache.dart';
+import '../tiles/osm_tile_server.dart';
+import '../ui/osm_attribution.dart';
+import 'osm_tile_painter.dart';
+
+/// Map layer showing raster tiles from a tile server, usually the base map.
+///
+/// ```dart
+/// OsmMap(layers: [OsmTileLayer(server: OsmTileServer.openStreetMap())]);
+/// ```
+///
+/// Tiles are cached in memory and, except on the web, on disk. The server's
+/// attribution is shown in a corner unless [showAttribution] is `false`
+/// (only do that if you show it elsewhere: tile providers require it).
+class OsmTileLayer extends StatefulWidget {
+  /// Creates a tile layer.
+  const OsmTileLayer({
+    super.key,
+    required this.server,
+    this.showAttribution = true,
+    this.preloadBuffer = 1,
+    this.maxConcurrentDownloads = 4,
+    this.downloader,
+    this.diskCache,
+    this.memoryCache,
+  });
+
+  /// Where the tiles come from.
+  final OsmTileServer server;
+
+  /// Whether to show the server's attribution in the bottom-right corner.
+  final bool showAttribution;
+
+  /// Rings of off-screen tiles loaded in advance around the viewport,
+  /// limited to 0..2 so the layer never bulk-downloads (tile servers such
+  /// as OpenStreetMap forbid it).
+  final int preloadBuffer;
+
+  /// Simultaneous tile loads, limited to 1..6.
+  final int maxConcurrentDownloads;
+
+  /// Custom downloader (authentication, tests). By default `dart:io` on
+  /// native platforms and `fetch` on the web.
+  final OsmTileDownloader? downloader;
+
+  /// Custom disk cache. By default a shared 100 MB cache (none on the web).
+  final OsmTileDiskCache? diskCache;
+
+  /// Custom memory cache. By default [OsmTileMemoryCache.shared].
+  final OsmTileMemoryCache? memoryCache;
+
+  @override
+  State<OsmTileLayer> createState() => _OsmTileLayerState();
+}
+
+class _OsmTileLayerState extends State<OsmTileLayer> {
+  OsmTileLoader? _loader;
+  OsmTileDownloader? _ownDownloader;
+  OsmMapController? _controller;
+  Size _viewport = Size.zero;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = OsmMapScope.of(context);
+    _viewport = scope.viewportSize;
+    if (scope.controller != _controller) {
+      _controller?.removeListener(_updateNeededTiles);
+      _controller = scope.controller..addListener(_updateNeededTiles);
+    }
+    if (_loader == null) _setLoader(_createLoader());
+    _updateNeededTiles();
+  }
+
+  void _setLoader(OsmTileLoader loader) {
+    _loader?.networkUnavailable.removeListener(_reportNetwork);
+    _loader?.dispose();
+    _loader = loader..networkUnavailable.addListener(_reportNetwork);
+  }
+
+  void _reportNetwork() {
+    final controller = _controller;
+    final loader = _loader;
+    if (controller == null || loader == null) return;
+    if (loader.networkUnavailable.value) {
+      controller.reportIssue(const OsmMapTilesUnavailable());
+    } else {
+      controller.clearIssues((issue) => issue is OsmMapTilesUnavailable);
+    }
+  }
+
+  @override
+  void didUpdateWidget(OsmTileLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.server != widget.server ||
+        oldWidget.downloader != widget.downloader ||
+        oldWidget.diskCache != widget.diskCache ||
+        oldWidget.memoryCache != widget.memoryCache ||
+        oldWidget.maxConcurrentDownloads != widget.maxConcurrentDownloads) {
+      if (oldWidget.server.userAgent != widget.server.userAgent ||
+          widget.downloader != null) {
+        _ownDownloader?.close();
+        _ownDownloader = null;
+      }
+      _setLoader(_createLoader());
+      _updateNeededTiles();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.removeListener(_updateNeededTiles);
+    _controller?.clearIssues((issue) => issue is OsmMapTilesUnavailable);
+    _loader?.networkUnavailable.removeListener(_reportNetwork);
+    _loader?.dispose();
+    _ownDownloader?.close();
+    super.dispose();
+  }
+
+  OsmTileLoader _createLoader() => OsmTileLoader(
+    server: widget.server,
+    downloader:
+        widget.downloader ??
+        (_ownDownloader ??= OsmTileDefaults.createDownloader(
+          userAgent: widget.server.userAgent,
+        )),
+    memoryCache: widget.memoryCache ?? OsmTileMemoryCache.shared,
+    diskCache: widget.diskCache ?? OsmTileDefaults.diskCache,
+    maxConcurrentDownloads: widget.maxConcurrentDownloads.clamp(1, 6),
+  );
+
+  void _updateNeededTiles() {
+    final controller = _controller;
+    final loader = _loader;
+    if (controller == null || loader == null || _viewport.isEmpty) return;
+    final camera = controller.camera;
+    final server = widget.server;
+    loader.setNeeded(
+      OsmTileCalculator.visibleTiles(
+        center: camera.center,
+        zoom: camera.zoom,
+        tileZoom: OsmTileCalculator.tileZoomFor(
+          camera.zoom,
+          minZoom: server.minZoom,
+          maxZoom: server.maxZoom,
+        ),
+        viewport: _viewport,
+        buffer: widget.preloadBuffer.clamp(0, 2),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final attribution = widget.server.attribution;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        RepaintBoundary(
+          child: CustomPaint(
+            painter: OsmTilePainter(
+              controller: _controller!,
+              loader: _loader!,
+              server: widget.server,
+            ),
+          ),
+        ),
+        if (widget.showAttribution && attribution != null)
+          OsmAttribution(text: attribution),
+      ],
+    );
+  }
+}

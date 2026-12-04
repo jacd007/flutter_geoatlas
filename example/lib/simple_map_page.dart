@@ -1,0 +1,38 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_geoatlas/flutter_geoatlas.dart';
+
+import 'gps_demo_page.dart';
+import 'map_demo_page.dart';
+
+/// The one-line map: `OsmMap.simple(followUser: true)`.
+class SimpleMapPage extends StatelessWidget {
+  /// Creates the page.
+  const SimpleMapPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('OsmMap.simple'),
+      actions: [
+        IconButton(
+          tooltip: 'Layers demo',
+          icon: const Icon(Icons.layers),
+          onPressed: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const MapDemoPage())),
+        ),
+        IconButton(
+          tooltip: 'GPS demo',
+          icon: const Icon(Icons.gps_fixed),
+          onPressed: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const GpsDemoPage())),
+        ),
+      ],
+    ),
+    body: OsmMap.simple(
+      followUser: true,
+      messages: const OsmMapStatusMessages.spanish(),
+    ),
+  );
+}
