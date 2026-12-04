@@ -4,6 +4,7 @@ import 'package:flutter_geoatlas/flutter_geoatlas.dart';
 /// Pretends the device is in Madrid. Install it in your tests with
 /// `GpsPlatform.instance = FakeLocation();`.
 class FakeLocation extends GpsPlatform {
+  /// The position it reports.
   static final GpsPosition madrid = GpsPosition(
     coordinate: const GeoLatLng(40.4168, -3.7038),
     accuracyMeters: 5,

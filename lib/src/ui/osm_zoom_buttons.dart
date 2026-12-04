@@ -1,10 +1,14 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../map/osm_map_controller.dart';
 import '../map/osm_map_overlay.dart';
 import '../map/osm_map_scope.dart';
+import 'osm_control_colors.dart';
+import 'osm_icon.dart';
+import 'osm_icon_shape.dart';
+import 'osm_pressable.dart';
 
 /// `+` and `-` buttons that zoom the map, in one rounded column. Place it
 /// in `OsmMap.layers`; a button greys out at the zoom limit.
@@ -12,14 +16,14 @@ import '../map/osm_map_scope.dart';
 /// ```dart
 /// OsmMap(layers: [tiles, const OsmZoomButtons()]);
 ///
-/// // Cupertino look (add the cupertino_icons package to your app):
+/// // Cupertino icons (cupertino_ui and cupertino_icons in your app):
 /// const OsmZoomButtons(
 ///   zoomInIcon: Icon(CupertinoIcons.plus),
 ///   zoomOutIcon: Icon(CupertinoIcons.minus),
 /// );
 /// ```
 ///
-/// Colors default to the app [Theme], so dark mode works on its own.
+/// Colors default to [OsmControlColors] for the system light or dark mode.
 class OsmZoomButtons extends StatefulWidget implements OsmMapOverlay {
   /// Creates the buttons.
   const OsmZoomButtons({
@@ -27,8 +31,8 @@ class OsmZoomButtons extends StatefulWidget implements OsmMapOverlay {
     this.alignment = Alignment.bottomRight,
     this.padding = const EdgeInsets.fromLTRB(12, 12, 12, 36),
     this.width = 44,
-    this.zoomInIcon = const Icon(Icons.add),
-    this.zoomOutIcon = const Icon(Icons.remove),
+    this.zoomInIcon = const OsmIcon(OsmIconShape.plus),
+    this.zoomOutIcon = const OsmIcon(OsmIconShape.minus),
     this.iconColor,
     this.backgroundColor,
   });
@@ -49,10 +53,10 @@ class OsmZoomButtons extends StatefulWidget implements OsmMapOverlay {
   /// Icon of the zoom-out button.
   final Widget zoomOutIcon;
 
-  /// Icon color; defaults to the theme's on-surface color.
+  /// Icon color; defaults to [OsmControlColors.foreground].
   final Color? iconColor;
 
-  /// Background color; defaults to the theme's surface color.
+  /// Background color; defaults to [OsmControlColors.background].
   final Color? backgroundColor;
 
   @override
@@ -106,9 +110,9 @@ class _OsmZoomButtonsState extends State<OsmZoomButtons> {
   @override
   Widget build(BuildContext context) {
     final controller = OsmMapScope.of(context).controller;
-    final colors = Theme.of(context).colorScheme;
+    final colors = OsmControlColors.of(context);
     final width = widget.width;
-    final foreground = widget.iconColor ?? colors.onSurface;
+    final foreground = widget.iconColor ?? colors.foreground;
 
     Widget half({
       required Widget icon,
@@ -119,8 +123,9 @@ class _OsmZoomButtonsState extends State<OsmZoomButtons> {
       enabled: onTap != null,
       label: label,
       excludeSemantics: true,
-      child: InkWell(
+      child: OsmPressable(
         onTap: onTap,
+        pressedColor: colors.pressedOverlay,
         child: SizedBox.square(
           dimension: width,
           child: IconTheme.merge(
@@ -140,36 +145,44 @@ class _OsmZoomButtonsState extends State<OsmZoomButtons> {
       alignment: widget.alignment,
       child: Padding(
         padding: widget.padding,
-        child: Material(
-          color: widget.backgroundColor ?? colors.surface,
-          elevation: 3,
-          shadowColor: const Color(0x66000000),
-          borderRadius: BorderRadius.circular(width / 2),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              half(
-                icon: widget.zoomInIcon,
-                label: 'Zoom in',
-                onTap: _canZoomIn ? () => unawaited(controller.zoomIn()) : null,
-              ),
-              SizedBox(
-                width: width * 0.6,
-                child: Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: foreground.withValues(alpha: 0.12),
-                ),
-              ),
-              half(
-                icon: widget.zoomOutIcon,
-                label: 'Zoom out',
-                onTap: _canZoomOut
-                    ? () => unawaited(controller.zoomOut())
-                    : null,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: widget.backgroundColor ?? colors.background,
+            borderRadius: BorderRadius.circular(width / 2),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x40000000),
+                blurRadius: 4,
+                offset: Offset(0, 1.5),
               ),
             ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(width / 2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                half(
+                  icon: widget.zoomInIcon,
+                  label: 'Zoom in',
+                  onTap: _canZoomIn
+                      ? () => unawaited(controller.zoomIn())
+                      : null,
+                ),
+                Container(
+                  width: width * 0.6,
+                  height: 1,
+                  color: foreground.withValues(alpha: 0.12),
+                ),
+                half(
+                  icon: widget.zoomOutIcon,
+                  label: 'Zoom out',
+                  onTap: _canZoomOut
+                      ? () => unawaited(controller.zoomOut())
+                      : null,
+                ),
+              ],
+            ),
           ),
         ),
       ),

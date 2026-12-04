@@ -11,6 +11,10 @@ dependencies:
     sdk: flutter
   flutter_geoatlas:
     path: ../
+  # Material and Cupertino live in their own packages since Flutter 3.50.
+  # Only the example uses them; the flutter_geoatlas package does not.
+  material_ui: ^1.12.0
+  cupertino_ui: ^1.1.7
 
 dev_dependencies:
   flutter_test:

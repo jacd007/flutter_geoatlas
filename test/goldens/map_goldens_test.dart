@@ -188,4 +188,38 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('controls in ${brightness.name} mode', (tester) async {
+      tester.view
+        ..physicalSize = const Size(200, 260)
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await tester.pumpWidget(
+        MediaQuery.fromView(
+          view: tester.view,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: RepaintBoundary(
+              key: const Key('map'),
+              child: OsmMap(
+                controller: controller,
+                options: const OsmMapOptions(
+                  initialCamera: OsmMapCamera(center: center, zoom: 12),
+                ),
+                layers: const [OsmZoomButtons(), OsmLocateButton()],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await expectLater(
+        find.byKey(const Key('map')),
+        matchesGoldenFile('controls_${brightness.name}.png'),
+      );
+    });
+  }
 }

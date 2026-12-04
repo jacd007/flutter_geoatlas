@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_geoatlas/flutter_geoatlas.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,17 +40,29 @@ void main() {
         controller: controller,
         layers: const [OsmZoomButtons()],
       );
-      await tester.tap(find.byIcon(Icons.add));
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is OsmIcon && w.shape == OsmIconShape.plus,
+        ),
+      );
       await tester.pumpAndSettle();
       expect(controller.zoom, 11);
-      await tester.tap(find.byIcon(Icons.remove));
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is OsmIcon && w.shape == OsmIconShape.minus,
+        ),
+      );
       await tester.pumpAndSettle();
       expect(controller.zoom, 10);
 
       controller.moveTo(zoom: 19);
       await tester.pump();
       // At the maximum the zoom-in button is disabled.
-      await tester.tap(find.byIcon(Icons.add));
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is OsmIcon && w.shape == OsmIconShape.plus,
+        ),
+      );
       await tester.pumpAndSettle();
       expect(controller.zoom, 19);
     });
@@ -83,7 +95,11 @@ void main() {
       await settle(tester);
       expect(controller.center, dragged); // Not pulled back.
 
-      await tester.tap(find.byIcon(Icons.location_searching));
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is OsmIcon && w.shape == OsmIconShape.locate,
+        ),
+      );
       await settle(tester);
       expect(controller.isFollowingUser.value, isTrue);
       expect(controller.center.latitude, closeTo(41.40, 1e-6));

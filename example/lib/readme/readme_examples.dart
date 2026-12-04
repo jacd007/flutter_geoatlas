@@ -1,11 +1,11 @@
 // Every ```dart block of README.md is copied from this file, and
-// readme_examples_test.dart checks that each one still appears here. The
+// test/readme_examples_test.dart checks that each one still appears here. The
 // analyzer compiles this file, so the README cannot drift from the API.
 // ignore_for_file: avoid_print, unused_local_variable
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_geoatlas/flutter_geoatlas.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'shop.dart';
 

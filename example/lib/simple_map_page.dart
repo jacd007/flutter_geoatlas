@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_geoatlas/flutter_geoatlas.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'gps_demo_page.dart';
 import 'map_demo_page.dart';

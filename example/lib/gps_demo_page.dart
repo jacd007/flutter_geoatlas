@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_geoatlas/flutter_geoatlas.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Buttons for each GPS call and a log of the results.
 class GpsDemoPage extends StatefulWidget {

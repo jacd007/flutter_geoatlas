@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_geoatlas/flutter_geoatlas.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Full-screen map showing every layer type: tiles, an area, a route,
 /// custom markers and the user position.

@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Every ```dart block in README.md must appear, line for line, in the
-/// compiled example files of this folder. Regenerate the README with
+/// compiled example files of example/lib/readme. Regenerate the README with
 /// `dart run tool/generate_readme.dart` after changing an example.
 void main() {
   List<String> normalized(String code) => [
@@ -15,7 +15,7 @@ void main() {
   ];
 
   final examples = normalized(
-    Directory('test/readme')
+    Directory('example/lib/readme')
         .listSync()
         .whereType<File>()
         .where((file) => file.path.endsWith('.dart'))
@@ -38,7 +38,7 @@ void main() {
         examples.contains(lines.join('\n')),
         isTrue,
         reason:
-            'This README block is not in test/readme/*.dart:\n$block\n'
+            'This README block is not in example/lib/readme/*.dart:\n$block\n'
             'Run dart run tool/generate_readme.dart',
       );
     });

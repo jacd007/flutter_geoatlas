@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+
+import 'osm_control_colors.dart';
+import 'osm_pressable.dart';
 
 /// A round map control button showing an [icon]. Used by `OsmLocateButton`;
 /// handy for your own controls.
 ///
-/// Colors default to the app [Theme] (surface background, on-surface icon),
-/// so dark mode works without configuration.
+/// Colors default to [OsmControlColors] for the system light or dark mode.
 class OsmMapButton extends StatelessWidget {
   /// Creates a button. A `null` [onPressed] shows it disabled.
   const OsmMapButton({
@@ -17,8 +19,8 @@ class OsmMapButton extends StatelessWidget {
     this.backgroundColor,
   });
 
-  /// Usually an [Icon], for example `Icon(Icons.layers)` or
-  /// `Icon(CupertinoIcons.location)`.
+  /// Usually an `OsmIcon` or an [Icon], for example `Icon(Icons.layers)`
+  /// from material_ui or `Icon(CupertinoIcons.location)`.
   final Widget icon;
 
   /// Called on tap; `null` disables the button.
@@ -30,40 +32,49 @@ class OsmMapButton extends StatelessWidget {
   /// Diameter.
   final double size;
 
-  /// Icon color; defaults to the theme's on-surface color.
+  /// Icon color; defaults to [OsmControlColors.foreground].
   final Color? iconColor;
 
-  /// Button color; defaults to the theme's surface color.
+  /// Button color; defaults to [OsmControlColors.background].
   final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = OsmControlColors.of(context);
     final enabled = onPressed != null;
-    final foreground = iconColor ?? colors.onSurface;
+    final foreground = iconColor ?? colors.foreground;
     return Semantics(
       button: true,
       enabled: enabled,
       label: semanticLabel,
       excludeSemantics: true,
-      child: Material(
-        color: backgroundColor ?? colors.surface,
-        shape: const CircleBorder(),
-        elevation: 3,
-        shadowColor: const Color(0x66000000),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: SizedBox.square(
-            dimension: size,
-            child: IconTheme.merge(
-              data: IconThemeData(
-                size: size * 0.5,
-                color: enabled
-                    ? foreground
-                    : foreground.withValues(alpha: 0.38),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: backgroundColor ?? colors.background,
+          shape: BoxShape.circle,
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x40000000),
+              blurRadius: 4,
+              offset: Offset(0, 1.5),
+            ),
+          ],
+        ),
+        child: ClipOval(
+          child: OsmPressable(
+            onTap: onPressed,
+            pressedColor: colors.pressedOverlay,
+            child: SizedBox.square(
+              dimension: size,
+              child: IconTheme.merge(
+                data: IconThemeData(
+                  size: size * 0.5,
+                  color: enabled
+                      ? foreground
+                      : foreground.withValues(alpha: 0.38),
+                ),
+                child: Center(child: icon),
               ),
-              child: Center(child: icon),
             ),
           ),
         ),

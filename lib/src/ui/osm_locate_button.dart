@@ -1,17 +1,20 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../gps/gps_locator.dart';
 import '../gps/gps_position_result.dart';
 import '../map/osm_map_overlay.dart';
 import '../map/osm_map_scope.dart';
+import 'osm_control_colors.dart';
+import 'osm_icon.dart';
+import 'osm_icon_shape.dart';
 import 'osm_map_button.dart';
 
 /// Button that centers the map on the user and resumes following them.
 /// While `OsmMapController.isFollowingUser` is `true` (initially, and after
-/// a tap here; gestures clear it) the icon is [followingIcon] in the
-/// theme's primary color; otherwise it is [icon].
+/// a tap here; gestures clear it) the icon is [followingIcon] in the active
+/// color; otherwise it is [icon].
 ///
 /// Pairs with `OsmUserLocationLayer(follow: OsmUserLocationFollow.always)`,
 /// which stops following when the user moves the map by hand.
@@ -23,8 +26,8 @@ class OsmLocateButton extends StatelessWidget implements OsmMapOverlay {
     this.padding = const EdgeInsets.fromLTRB(12, 12, 12, 148),
     this.size = 44,
     this.zoom,
-    this.icon = const Icon(Icons.location_searching),
-    this.followingIcon = const Icon(Icons.my_location),
+    this.icon = const OsmIcon(OsmIconShape.locate),
+    this.followingIcon = const OsmIcon(OsmIconShape.locateActive),
     this.followingColor,
   });
 
@@ -47,13 +50,13 @@ class OsmLocateButton extends StatelessWidget implements OsmMapOverlay {
   /// Icon while the map follows the user.
   final Widget followingIcon;
 
-  /// Icon color while following; defaults to the theme's primary color.
+  /// Icon color while following; defaults to [OsmControlColors.active].
   final Color? followingColor;
 
   @override
   Widget build(BuildContext context) {
     final controller = OsmMapScope.of(context).controller;
-    final primary = followingColor ?? Theme.of(context).colorScheme.primary;
+    final primary = followingColor ?? OsmControlColors.of(context).active;
     return Align(
       alignment: alignment,
       child: Padding(

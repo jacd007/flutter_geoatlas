@@ -59,8 +59,10 @@ third-party dependencies, for Android, iOS, macOS and the web.
   smooth motion, `OsmUserLocationFollow` (never, once, always),
   `OsmUserLocationStyle`, a custom `markerBuilder`, and `positionStream` /
   `headingStream` inputs. It pauses GPS and compass in the background.
-* `OsmZoomButtons`, `OsmLocateButton` and `OsmMapButton`, with Material
-  icons and colors from the app `Theme`; every icon can be replaced.
+* `OsmZoomButtons`, `OsmLocateButton` and `OsmMapButton`, with their own
+  path-drawn icons (`OsmIcon`), light and dark colors (`OsmControlColors`)
+  and press feedback (`OsmPressable`), without Material or Cupertino. Every
+  icon can be replaced by any widget.
 * `OsmMapStatusBanner` shows `OsmMapIssue`s (`OsmMapNoLocationPermission`,
   `OsmMapLocationDisabled`, `OsmMapTilesUnavailable`) with actions to fix
   them, in English or Spanish (`OsmMapStatusMessages.spanish()`), or with a

@@ -77,9 +77,9 @@ dependencies:
     git: https://github.com/jacd007/flutter_geoatlas
 ```
 
-The map controls use Material icons, which ship with Flutter. Keep
-`uses-material-design: true` in your app's `pubspec.yaml` (new projects
-already have it).
+The package does not use Material or Cupertino: the map controls draw
+their own icons, so it works the same in Material, Cupertino or plain
+widget apps.
 
 ## Platform setup
 
@@ -228,10 +228,12 @@ are cached per list. Create a new list instead.
 
 ## Controls and overlays
 
-`OsmZoomButtons` and `OsmLocateButton` use Material icons and take their
-colors from your app's `Theme` (dark mode included). Every icon can be
-replaced; for Cupertino icons add the `cupertino_icons` package to your
-app:
+`OsmZoomButtons` and `OsmLocateButton` draw their own icons (`OsmIcon`)
+and follow the system light or dark mode (`OsmControlColors`); pass
+`iconColor`, `backgroundColor` or `followingColor` to match your app.
+Every icon can be replaced by any widget, such as an `Icon` from
+`material_ui` or `cupertino_ui` (Cupertino icons also need the
+`cupertino_icons` package):
 
 ```dart
 {{cupertino}}

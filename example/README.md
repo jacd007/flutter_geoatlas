@@ -13,6 +13,13 @@ Three screens:
 flutter run
 ```
 
+The example uses `material_ui` and `cupertino_ui` (Material and Cupertino
+live in their own packages since Flutter 3.50). The `flutter_geoatlas`
+package itself depends on neither.
+
+The README code samples live in `lib/readme/`: they are compiled with the
+example and checked against the README by the package tests.
+
 Integration tests on a device or simulator (see each file for the setup):
 
 ```sh

@@ -1,7 +1,7 @@
 // Regenerates README.md from tool/README.template.md, replacing each
 // {{name}} with the code between "// readme:name" and "// readme:end" in
-// test/readme/*.dart. Those files are compiled by the analyzer and checked
-// by test/readme/readme_examples_test.dart, so the README always matches
+// example/lib/readme/*.dart. Those files are compiled by the analyzer and checked
+// by example/lib/readme/readme_examples_test.dart, so the README always matches
 // the real API.
 //
 // Usage: dart run tool/generate_readme.dart
@@ -12,7 +12,7 @@ import 'dart:io';
 void main() {
   final snippets = <String, String>{};
   final marker = RegExp(r'// readme:([a-z-]+)\n([\s\S]*?)// readme:end');
-  for (final file in Directory('test/readme').listSync()) {
+  for (final file in Directory('example/lib/readme').listSync()) {
     if (file is! File || !file.path.endsWith('.dart')) continue;
     for (final match in marker.allMatches(file.readAsStringSync())) {
       snippets[match.group(1)!] = _dedent(match.group(2)!);
