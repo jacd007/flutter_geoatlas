@@ -101,26 +101,40 @@ final class GpsMethodChannelPlatform extends GpsPlatform {
     };
     late final StreamController<GpsPositionResult> controller;
     StreamSubscription<Object?>? subscription;
+    // Decoding an error needs a platform call; events wait for the ones
+    // before them so results keep their order.
+    var queue = Future<void>.value();
+    void enqueue(FutureOr<GpsPositionResult?> Function() decode) {
+      queue = queue.then((_) async {
+        GpsPositionResult? result;
+        try {
+          result = await decode();
+        } on Object catch (error) {
+          // A failed decode (for example the permission check during
+          // teardown) must not stop the events after it.
+          result = GpsPositionUnavailable(error.toString());
+        }
+        // The listener may have left during the await.
+        if (result != null && !controller.isClosed) controller.add(result);
+      });
+    }
+
     controller = StreamController<GpsPositionResult>(
       onListen: () {
         subscription = _updates
             .receiveBroadcastStream(arguments)
             .listen(
-              (data) {
+              (data) => enqueue(() {
                 final position = GpsPositionCodec.decode(data);
                 // Malformed events are dropped rather than surfaced.
-                if (position != null) {
-                  controller.add(GpsPositionFound(position));
-                }
-              },
-              onError: (Object error) async {
-                controller.add(
-                  error is PlatformException
-                      ? await _decodeError(error)
-                      : GpsPositionUnavailable(error.toString()),
-                );
-              },
-              onDone: controller.close,
+                return position == null ? null : GpsPositionFound(position);
+              }),
+              onError: (Object error) => enqueue(
+                () => error is PlatformException
+                    ? _decodeError(error)
+                    : GpsPositionUnavailable(error.toString()),
+              ),
+              onDone: () => queue.whenComplete(controller.close),
             );
       },
       onCancel: () async {

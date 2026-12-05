@@ -36,3 +36,6 @@ migrate_working_dir/
 # Not published to pub.dev
 PLAN.md
 /coverage/
+
+# Claude Code local state and worktrees
+.claude/

@@ -71,7 +71,9 @@ final class OsmTileServer {
   /// Validated URL template.
   final OsmTileUrlTemplate template;
 
-  /// Lowest zoom the server provides.
+  /// Lowest zoom the server provides. Below about `minZoom - 1.5` the map
+  /// shows no tiles from this server (only the background) instead of
+  /// thousands of shrunk ones.
   final int minZoom;
 
   /// Highest zoom the server provides. Deeper zooms enlarge these tiles.

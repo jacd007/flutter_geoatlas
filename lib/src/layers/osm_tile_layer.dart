@@ -4,6 +4,8 @@ import '../map/issues/osm_map_issue.dart';
 import '../map/osm_map_controller.dart';
 import '../map/osm_map_scope.dart';
 import '../projection/osm_tile_calculator.dart';
+import '../tiles/osm_offline_tiles.dart'
+    if (dart.library.js_interop) '../tiles/osm_offline_tiles_web.dart';
 import '../tiles/osm_tile_defaults.dart'
     if (dart.library.js_interop) '../tiles/osm_tile_defaults_web.dart';
 import '../tiles/osm_tile_disk_cache.dart';
@@ -12,6 +14,7 @@ import '../tiles/osm_tile_loader.dart';
 import '../tiles/osm_tile_memory_cache.dart';
 import '../tiles/osm_tile_server.dart';
 import '../ui/osm_attribution.dart';
+import 'osm_tile_fade.dart';
 import 'osm_tile_painter.dart';
 
 /// Map layer showing raster tiles from a tile server, usually the base map.
@@ -23,24 +26,45 @@ import 'osm_tile_painter.dart';
 /// Tiles are cached in memory and, except on the web, on disk. The server's
 /// attribution is shown in a corner unless [showAttribution] is `false`
 /// (only do that if you show it elsewhere: tile providers require it).
+///
+/// [colorFilter], [darkModeFilter], [opacity] and [fadeInDuration] change
+/// how the tiles look:
+///
+/// ```dart
+/// OsmTileLayer(
+///   server: OsmTileServer.openStreetMap(),
+///   darkModeFilter: OsmTileFilters.dark, // dark map in system dark mode
+///   fadeInDuration: const Duration(milliseconds: 200),
+/// )
+/// ```
 class OsmTileLayer extends StatefulWidget {
   /// Creates a tile layer.
   const OsmTileLayer({
     super.key,
     required this.server,
     this.showAttribution = true,
+    this.respectSafeArea = true,
     this.preloadBuffer = 1,
     this.maxConcurrentDownloads = 4,
     this.downloader,
     this.diskCache,
     this.memoryCache,
-  });
+    this.offline,
+    this.colorFilter,
+    this.darkModeFilter,
+    this.opacity = 1,
+    this.fadeInDuration = Duration.zero,
+  }) : assert(opacity >= 0 && opacity <= 1, 'opacity must be within 0..1');
 
   /// Where the tiles come from.
   final OsmTileServer server;
 
   /// Whether to show the server's attribution in the bottom-right corner.
   final bool showAttribution;
+
+  /// Whether the attribution keeps clear of the system bars (see
+  /// `OsmAttribution.respectSafeArea`).
+  final bool respectSafeArea;
 
   /// Rings of off-screen tiles loaded in advance around the viewport,
   /// limited to 0..2 so the layer never bulk-downloads (tile servers such
@@ -54,17 +78,40 @@ class OsmTileLayer extends StatefulWidget {
   /// native platforms and `fetch` on the web.
   final OsmTileDownloader? downloader;
 
-  /// Custom disk cache. By default a shared 100 MB cache (none on the web).
+  /// Custom disk cache. By default a shared 100 MB cache (none on the web),
+  /// or [offline] when given.
   final OsmTileDiskCache? diskCache;
+
+  /// Keeps the tiles the user sees on the device, so the map works without
+  /// a connection (see [OsmOfflineTiles]). Ignored on the web and when
+  /// [diskCache] is given.
+  final OsmOfflineTiles? offline;
 
   /// Custom memory cache. By default [OsmTileMemoryCache.shared].
   final OsmTileMemoryCache? memoryCache;
+
+  /// Recolors the tiles, for example `OsmTileFilters.grayscale`.
+  final ColorFilter? colorFilter;
+
+  /// Used instead of [colorFilter] while the system is in dark mode, for
+  /// example `OsmTileFilters.dark`. `null` keeps [colorFilter] in both.
+  final ColorFilter? darkModeFilter;
+
+  /// Opacity of the tiles, 0..1, for example to dim them under data.
+  final double opacity;
+
+  /// How long a new tile takes to fade in over the enlarged parent.
+  /// [Duration.zero] (the default) shows tiles at once.
+  final Duration fadeInDuration;
 
   @override
   State<OsmTileLayer> createState() => _OsmTileLayerState();
 }
 
-class _OsmTileLayerState extends State<OsmTileLayer> {
+class _OsmTileLayerState extends State<OsmTileLayer>
+    with SingleTickerProviderStateMixin {
+  OsmTileFade? _fade;
+
   OsmTileLoader? _loader;
   OsmTileDownloader? _ownDownloader;
   OsmMapController? _controller;
@@ -107,6 +154,7 @@ class _OsmTileLayerState extends State<OsmTileLayer> {
         oldWidget.downloader != widget.downloader ||
         oldWidget.diskCache != widget.diskCache ||
         oldWidget.memoryCache != widget.memoryCache ||
+        oldWidget.offline != widget.offline ||
         oldWidget.maxConcurrentDownloads != widget.maxConcurrentDownloads) {
       if (oldWidget.server.userAgent != widget.server.userAgent ||
           widget.downloader != null) {
@@ -125,6 +173,7 @@ class _OsmTileLayerState extends State<OsmTileLayer> {
     _loader?.networkUnavailable.removeListener(_reportNetwork);
     _loader?.dispose();
     _ownDownloader?.close();
+    _fade?.dispose();
     super.dispose();
   }
 
@@ -136,7 +185,10 @@ class _OsmTileLayerState extends State<OsmTileLayer> {
           userAgent: widget.server.userAgent,
         )),
     memoryCache: widget.memoryCache ?? OsmTileMemoryCache.shared,
-    diskCache: widget.diskCache ?? OsmTileDefaults.diskCache,
+    diskCache:
+        widget.diskCache ??
+        (OsmOfflineTiles.isSupported ? widget.offline : null) ??
+        OsmTileDefaults.diskCache,
     maxConcurrentDownloads: widget.maxConcurrentDownloads.clamp(1, 6),
   );
 
@@ -162,6 +214,13 @@ class _OsmTileLayerState extends State<OsmTileLayer> {
     );
   }
 
+  OsmTileFade? _fadeFor(Duration duration) {
+    if (duration <= Duration.zero) return null;
+    final fade = _fade ??= OsmTileFade(duration: duration, vsync: this);
+    if (fade.duration != duration) fade.duration = duration;
+    return fade;
+  }
+
   @override
   Widget build(BuildContext context) {
     final attribution = widget.server.attribution;
@@ -174,11 +233,22 @@ class _OsmTileLayerState extends State<OsmTileLayer> {
               controller: _controller!,
               loader: _loader!,
               server: widget.server,
+              colorFilter:
+                  widget.darkModeFilter != null &&
+                      MediaQuery.maybePlatformBrightnessOf(context) ==
+                          Brightness.dark
+                  ? widget.darkModeFilter
+                  : widget.colorFilter,
+              opacity: widget.opacity,
+              fade: _fadeFor(widget.fadeInDuration),
             ),
           ),
         ),
         if (widget.showAttribution && attribution != null)
-          OsmAttribution(text: attribution),
+          OsmAttribution(
+            text: attribution,
+            respectSafeArea: widget.respectSafeArea,
+          ),
       ],
     );
   }

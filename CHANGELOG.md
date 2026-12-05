@@ -1,3 +1,80 @@
+## 0.1.2
+
+Fixes from a bug hunt, offline maps and quality-of-life features.
+
+### Fixes
+
+* Pinching two fingers onto the same point no longer throws.
+* Mouse wheel, double tap and pinch at the zoom limits no longer pan the
+  map.
+* The initial camera is kept within `minZoom`/`maxZoom` and its rotation is
+  normalized.
+* Changing `OsmMap.options` (for example a lower `maxZoom`) or the map size
+  now notifies listeners and sends a `code` move when the camera has to
+  move.
+* Removing the map during a drag or animation ends the move (`isMoving` no
+  longer stays `true`); the end event goes to `OsmMapController.events`,
+  not to `OsmMap.onEvent`, which must not run during disposal. With two
+  maps sharing a controller, removing a map no longer detaches the
+  controller from a map attached after it (`detach` takes the map's
+  animator).
+* A camera far below the server's `minZoom` no longer loads thousands of
+  tiny tiles: below about `minZoom - 1.5` that server shows no tiles
+  (`OsmTileCalculator.visibleTiles` returns none,
+  `OsmTileCalculator.maxDownscaleLevels`).
+* Long dashed polylines at high zoom only dash the visible part (one frame
+  could take over a second).
+* A one-point polyline, which is not drawn, no longer receives taps.
+* GPS stream errors keep their order relative to positions; cancelling the
+  stream while an error is decoded no longer throws, and an error that
+  cannot be decoded no longer stops later positions.
+* The locate button no longer uses the controller after the map closed
+  while waiting for a fix.
+* A tile that failed permanently (404) is retried after
+  `OsmTileLoader.permanentErrorCooldown` on the next camera change, even
+  when the visible tiles are the same.
+* Docs: a heading update during a follow animation is part of that
+  animation move.
+
+### Offline maps
+
+* `OsmOfflineTiles`: `OsmTileLayer(offline: ...)` or
+  `OsmMap.simple(offline: ...)` saves the tiles the map downloads in the
+  app's private storage, excluded from backups (200 MB by default, least
+  recently used deleted first), and shows them without a connection. It
+  replaces the layer's regular disk cache.
+* `OsmOfflineTiles.downloadRegion` downloads an area for a zoom range with
+  progress (`OsmOfflineProgress`), resume and cancel; refused for hosts
+  ending in `openstreetmap.org`. Region tiles never expire. `tileCount`,
+  `sizeInBytes`, `clear` and `clearViewed`.
+* After a failed download, a missing tile is drawn from the nearest saved
+  tile up to 4 zoom levels lower (`OsmTileLoader.maxSavedAncestorLevels`).
+* Android, iOS and macOS (new native method for the storage folder);
+  elsewhere `OsmOfflineTiles.isSupported` is `false`.
+* `OsmTileIoDiskCache`: `trims`, `contains`, `sizeInBytes` and
+  `writeOrThrow`; `OsmTileLoader.keyFor`.
+
+### New
+
+* `OsmCircleLayer` and `OsmCircle`: circles with a radius in meters,
+  tappable.
+* `GeoCalculator.containsPoint`, `distanceToPath` and `nearestPointOnPath`;
+  `GeoPolylineCodec` decodes and encodes encoded polylines (OSRM, Valhalla,
+  GraphHopper, Google).
+* `OsmTileLayer`: `colorFilter`, `darkModeFilter`, `opacity` and
+  `fadeInDuration`; `OsmTileFilters.dark` and `grayscale`.
+* `OsmAttribution` follows the system dark mode; `backgroundColor` and
+  `textColor`.
+* Controls, the status banner and the attribution keep clear of the notch
+  and system bars (`respectSafeArea`, on by default; also on
+  `OsmTileLayer` for its attribution).
+* Accessibility: `OsmMap.semanticLabel` with zoom by screen-reader gestures
+  (when zooming is enabled), `OsmMarker.semanticLabel`, and translatable
+  control labels (`OsmZoomButtons.zoomInLabel`/`zoomOutLabel`,
+  `OsmLocateButton.semanticLabel`, `OsmCompassButton.semanticLabel`).
+* `package:flutter_geoatlas/testing.dart`: `GpsFakePlatform` and
+  `OsmFakeTileDownloader` for widget tests.
+
 ## 0.1.1
 
 Map rotation.

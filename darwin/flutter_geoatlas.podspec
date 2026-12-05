@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'flutter_geoatlas'
-  s.version          = '0.1.1'
+  s.version          = '0.1.2'
   s.summary          = 'OpenStreetMap maps and device GPS for Flutter.'
   s.description      = <<-DESC
 Device location and compass through CoreLocation for flutter_geoatlas. No third-party

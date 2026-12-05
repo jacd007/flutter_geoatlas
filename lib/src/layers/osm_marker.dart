@@ -32,6 +32,7 @@ class OsmMarker {
     this.onTap,
     this.id,
     this.data,
+    this.semanticLabel,
   });
 
   /// Where the marker is.
@@ -59,6 +60,11 @@ class OsmMarker {
   /// Any data you want to attach, for example the model it represents.
   final Object? data;
 
+  /// What screen readers announce for the marker, for example
+  /// "Café Central, open". Without it the marker's widget is read as is
+  /// (a default pin reads nothing).
+  final String? semanticLabel;
+
   /// Copy with the given fields replaced.
   OsmMarker copyWith({
     GeoLatLng? position,
@@ -69,6 +75,7 @@ class OsmMarker {
     VoidCallback? onTap,
     Object? id,
     Object? data,
+    String? semanticLabel,
   }) => OsmMarker(
     position: position ?? this.position,
     child: child ?? this.child,
@@ -78,5 +85,6 @@ class OsmMarker {
     onTap: onTap ?? this.onTap,
     id: id ?? this.id,
     data: data ?? this.data,
+    semanticLabel: semanticLabel ?? this.semanticLabel,
   );
 }

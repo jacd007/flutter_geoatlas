@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 abstract final class OsmUserAgent {
   /// Identifies this library in the User-Agent.
   static const String libraryToken =
-      'flutter_geoatlas/0.1.1 (+https://pub.dev/packages/flutter_geoatlas)';
+      'flutter_geoatlas/0.1.2 (+https://pub.dev/packages/flutter_geoatlas)';
 
   static const MethodChannel _channel = MethodChannel(
     'flutter_geoatlas/methods',

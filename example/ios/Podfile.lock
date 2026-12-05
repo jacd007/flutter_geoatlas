@@ -1,6 +1,6 @@
 PODS:
   - Flutter (1.0.0)
-  - flutter_geoatlas (0.1.0):
+  - flutter_geoatlas (0.1.1):
     - Flutter
     - FlutterMacOS
   - integration_test (0.0.1):
@@ -21,7 +21,7 @@ EXTERNAL SOURCES:
 
 SPEC CHECKSUMS:
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
-  flutter_geoatlas: 9b9ab6a208c41f4a7a5b4ca32905e06da8a3c6b8
+  flutter_geoatlas: 6ce90b3c424aee5c9f6466f510873adb62674d04
   integration_test: 4a889634ef21a45d28d50d622cf412dc6d9f586e
 
 PODFILE CHECKSUM: 3ba3a73b1b12adcf321a227a745625fe0888cc82

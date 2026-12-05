@@ -149,14 +149,28 @@ class _OsmMarkerLayerState extends State<OsmMarkerLayer> {
         widget.markerBuilder?.call(context, marker) ??
         const OsmDefaultMarker();
     final onLayerTap = widget.onMarkerTap;
-    if (marker.onTap == null && onLayerTap == null) return content;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        marker.onTap?.call();
-        onLayerTap?.call(marker);
-      },
-      child: content,
+    final label = marker.semanticLabel;
+    if (marker.onTap == null && onLayerTap == null) {
+      return label == null
+          ? content
+          : Semantics(container: true, label: label, child: content);
+    }
+    void onTap() {
+      marker.onTap?.call();
+      onLayerTap?.call(marker);
+    }
+
+    return Semantics(
+      container: true,
+      button: true,
+      label: label,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        excludeFromSemantics: true,
+        child: content,
+      ),
     );
   }
 

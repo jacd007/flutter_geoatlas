@@ -8,6 +8,10 @@ import 'osm_tile_coordinates.dart';
 /// Slippy-map tile math: which tile contains a coordinate, what area a tile
 /// covers and which tiles a viewport needs.
 abstract final class OsmTileCalculator {
+  /// How many zoom levels above the camera tiles may be drawn (shrunk)
+  /// before [visibleTiles] gives up on them.
+  static const double maxDownscaleLevels = 1.5;
+
   /// Integer zoom whose tiles are drawn for a camera at [zoom], clamped to
   /// `[minZoom, maxZoom]`.
   ///
@@ -66,6 +70,10 @@ abstract final class OsmTileCalculator {
   /// outside the world are skipped. [buffer] adds extra rings of tiles
   /// around the viewport to preload. The list is sorted from the center
   /// outwards, which is the order they should load in.
+  ///
+  /// Returns no tiles when [tileZoom] is more than [maxDownscaleLevels]
+  /// above [zoom] (a server whose `minZoom` is far above the camera): the
+  /// tiles would be tiny and fill the screen by the thousand.
   static List<OsmTileCoordinates> visibleTiles({
     required GeoLatLng center,
     required double zoom,
@@ -74,6 +82,7 @@ abstract final class OsmTileCalculator {
     int tileSize = GeoWebMercatorProjection.defaultTileSize,
     int buffer = 0,
   }) {
+    if (tileZoom - zoom > maxDownscaleLevels) return const [];
     final centerPixel = GeoWebMercatorProjection.toWorldPixel(
       center,
       tileZoom.toDouble(),

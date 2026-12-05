@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../geo/geo_lat_lng.dart';
 import '../geo/geo_lat_lng_bounds.dart';
@@ -47,8 +48,8 @@ class OsmMapController extends ChangeNotifier {
   bool get isAttached => _animator != null;
 
   /// Current camera. Before the map is shown it is the options' initial
-  /// camera.
-  OsmMapCamera get camera => _camera ?? _options.initialCamera;
+  /// camera, within the options' limits.
+  OsmMapCamera get camera => _camera ?? _constrained(_options.initialCamera);
 
   /// Size of the map on screen, or [Size.zero] before the first layout.
   Size get viewportSize => _viewportSize;
@@ -88,8 +89,9 @@ class OsmMapController extends ChangeNotifier {
   /// [moveTo] and [animateTo] do not, so the next heading overrides their
   /// rotation; call [resetNorth] or set this to `false` first.
   ///
-  /// Each heading update moves the camera with source `code`, so
-  /// `events` receives a start, move and end event for it.
+  /// Each heading update moves the camera. On its own it is a `code` move
+  /// (start, move and end events); while the map is gliding to a new
+  /// position it is part of that `animation` move.
   final ValueNotifier<bool> isFollowingHeading = ValueNotifier(false);
 
   /// Problems to show the user (missing permission, location off, no
@@ -256,22 +258,61 @@ class OsmMapController extends ChangeNotifier {
   void updateEventCallback(void Function(OsmMapEvent event)? onEvent) =>
       _onEvent = onEvent;
 
-  /// Updates the options of the attached map. Called by `OsmMap`.
-  void updateOptions(OsmMapOptions options) => _options = options;
-
-  /// Records the map size after layout. Called by `OsmMap`; does not notify,
-  /// because it runs during layout.
-  void updateViewportSize(Size size) {
-    _viewportSize = size;
-    final current = _camera;
-    if (current != null) _camera = _constrained(current);
+  /// Updates the options of the attached map. Called by `OsmMap`. A camera
+  /// outside the new limits is moved inside them.
+  void updateOptions(OsmMapOptions options) {
+    _options = options;
+    _reconstrain();
   }
 
-  /// Disconnects the controller from its map. Called by `OsmMap`.
-  void detach() {
+  /// Records the map size after layout. Called by `OsmMap`. A camera that
+  /// no longer fits is moved inside the limits.
+  void updateViewportSize(Size size) {
+    _viewportSize = size;
+    _reconstrain();
+  }
+
+  /// Applies the limits to the current camera. This runs during build or
+  /// layout, where listeners must not be called, so a change is applied at
+  /// once and announced (listeners and a `code` move) after the frame.
+  void _reconstrain() {
+    final current = _camera ?? _options.initialCamera;
+    final constrained = _constrained(current);
+    if (_camera == constrained) return;
+    final wasSet = _camera != null;
+    _camera = constrained;
+    if (!wasSet) return; // The first camera: nothing changed for listeners.
+    if (_announcePending) return;
+    _announcePending = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _announcePending = false;
+      if (_disposed) return;
+      notifyListeners();
+      final moveId = _activeMoveId == null
+          ? beginMove(OsmMapMoveSource.code)
+          : null;
+      emitEvent(OsmMapMoveEvent(camera: camera, source: _activeMoveSource!));
+      if (moveId != null) endMove(moveId);
+    });
+  }
+
+  bool _announcePending = false;
+  bool _disposed = false;
+
+  /// Disconnects the controller from its map. Called by `OsmMap`, which
+  /// passes its [animator]: when several maps share the controller, only
+  /// the map attached last detaches it. A move in progress (for example a
+  /// drag when the map is removed) is ended.
+  void detach([OsmMapCameraAnimator? animator]) {
+    if (animator != null && !identical(animator, _animator)) return;
     _animator?.stop();
     _animator = null;
+    // Cleared first: detach runs while the widget tree is being torn down,
+    // where `OsmMap.onEvent` must not be called. The end of the move still
+    // reaches the `events` stream.
     _onEvent = null;
+    final active = _activeMoveId;
+    if (active != null) endMove(active);
   }
 
   /// Stops any camera animation or fling.
@@ -284,6 +325,7 @@ class OsmMapController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _animator?.stop();
     unawaited(_events.close());
     isFollowingUser.dispose();

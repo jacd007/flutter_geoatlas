@@ -72,6 +72,8 @@ class _OsmPolylineLayerState extends State<OsmPolylineLayer> {
     final camera = controller.camera;
     final size = controller.viewportSize;
     for (final polyline in widget.polylines.reversed) {
+      // Not drawn, so not tappable.
+      if (polyline.points.length < 2) continue;
       final points = OsmShapeProjector.toScreen(
         OsmShapeProjector.normalized(polyline.points),
         camera,

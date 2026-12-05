@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../layers/osm_tile_layer.dart';
+import '../tiles/osm_offline_tiles.dart'
+    if (dart.library.js_interop) '../tiles/osm_offline_tiles_web.dart';
 import '../tiles/osm_tile_server.dart';
 import '../ui/osm_compass_button.dart';
 import '../ui/osm_locate_button.dart';
@@ -44,6 +48,7 @@ class OsmMap extends StatefulWidget {
     this.controller,
     this.onEvent,
     this.focusNode,
+    this.semanticLabel,
   });
 
   /// A complete map in one line: OpenStreetMap tiles, the user position,
@@ -67,6 +72,8 @@ class OsmMap extends StatefulWidget {
   ///   while the map is rotated; a tap turns it back to north up.
   /// * [showZoomButtons], [showStatusBanner], [tileServer] (default
   ///   OpenStreetMap) and [messages] (banner texts).
+  /// * [offline]: keep the tiles the user sees on the device, so the map
+  ///   works without a connection (`OsmOfflineTiles`).
   ///
   /// Extra [layers] (markers, routes...) are drawn between the tiles and the
   /// user position.
@@ -80,14 +87,19 @@ class OsmMap extends StatefulWidget {
     bool showStatusBanner = true,
     double followZoom = 16,
     OsmTileServer? tileServer,
+    OsmOfflineTiles? offline,
     OsmMapStatusMessages messages = const OsmMapStatusMessages(),
     List<Widget> layers = const [],
     this.options = const OsmMapOptions(),
     this.controller,
     this.onEvent,
     this.focusNode,
+    this.semanticLabel,
   }) : layers = [
-         OsmTileLayer(server: tileServer ?? OsmTileServer.openStreetMap()),
+         OsmTileLayer(
+           server: tileServer ?? OsmTileServer.openStreetMap(),
+           offline: offline,
+         ),
          ...layers,
          if (showUserLocation || followUser)
            OsmUserLocationLayer(
@@ -152,6 +164,11 @@ class OsmMap extends StatefulWidget {
   /// Focus node for keyboard control. When `null` the map creates its own.
   final FocusNode? focusNode;
 
+  /// What screen readers announce for the map, for example "Map of nearby
+  /// shops"; `'Map'` when `null`. Screen readers can zoom it with their
+  /// increase and decrease gestures.
+  final String? semanticLabel;
+
   @override
   State<OsmMap> createState() => _OsmMapState();
 }
@@ -196,7 +213,7 @@ class _OsmMapState extends State<OsmMap> with TickerProviderStateMixin {
     super.didUpdateWidget(oldWidget);
     final oldController = oldWidget.controller ?? _ownController;
     if (oldController != _controller) {
-      oldController?.detach();
+      oldController?.detach(_animator);
       _animator.dispose();
       _attach(_controller);
     } else {
@@ -211,7 +228,7 @@ class _OsmMapState extends State<OsmMap> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    _controller.detach();
+    _controller.detach(_animator);
     _animator.dispose();
     _ownController?.dispose();
     _ownFocusNode?.dispose();
@@ -226,6 +243,10 @@ class _OsmMapState extends State<OsmMap> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final options = widget.options;
     final zoomGestures = options.enablePinchZoom || options.enablePan;
+    final canZoom =
+        options.enablePinchZoom ||
+        options.enableDoubleTapZoom ||
+        options.enableScrollWheelZoom;
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
@@ -249,43 +270,56 @@ class _OsmMapState extends State<OsmMap> with TickerProviderStateMixin {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Listener(
-                    onPointerDown: (_) => _focusNode.requestFocus(),
-                    onPointerSignal: _gestures.onPointerSignal,
-                    child: MouseRegion(
-                      cursor: options.enablePan
-                          ? (_dragging
-                                ? SystemMouseCursors.grabbing
-                                : SystemMouseCursors.grab)
-                          : MouseCursor.defer,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onScaleStart: zoomGestures
-                            ? (details) {
-                                _setDragging(true);
-                                _gestures.onScaleStart(details);
-                              }
-                            : null,
-                        onScaleUpdate: zoomGestures
-                            ? _gestures.onScaleUpdate
-                            : null,
-                        onScaleEnd: zoomGestures
-                            ? (details) {
-                                _setDragging(false);
-                                _gestures.onScaleEnd(details);
-                              }
-                            : null,
-                        onTapUp: _gestures.onTapUp,
-                        onLongPressStart: _gestures.onLongPressStart,
-                        onDoubleTapDown: options.enableDoubleTapZoom
-                            ? _gestures.onDoubleTapDown
-                            : null,
-                        onDoubleTap: options.enableDoubleTapZoom
-                            ? _gestures.onDoubleTap
-                            : null,
-                        child: ColoredBox(
-                          color: options.backgroundColor,
-                          child: Stack(fit: StackFit.expand, children: content),
+                  Semantics(
+                    container: true,
+                    label: widget.semanticLabel ?? 'Map',
+                    onIncrease: canZoom
+                        ? () => unawaited(_controller.zoomIn())
+                        : null,
+                    onDecrease: canZoom
+                        ? () => unawaited(_controller.zoomOut())
+                        : null,
+                    child: Listener(
+                      onPointerDown: (_) => _focusNode.requestFocus(),
+                      onPointerSignal: _gestures.onPointerSignal,
+                      child: MouseRegion(
+                        cursor: options.enablePan
+                            ? (_dragging
+                                  ? SystemMouseCursors.grabbing
+                                  : SystemMouseCursors.grab)
+                            : MouseCursor.defer,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onScaleStart: zoomGestures
+                              ? (details) {
+                                  _setDragging(true);
+                                  _gestures.onScaleStart(details);
+                                }
+                              : null,
+                          onScaleUpdate: zoomGestures
+                              ? _gestures.onScaleUpdate
+                              : null,
+                          onScaleEnd: zoomGestures
+                              ? (details) {
+                                  _setDragging(false);
+                                  _gestures.onScaleEnd(details);
+                                }
+                              : null,
+                          onTapUp: _gestures.onTapUp,
+                          onLongPressStart: _gestures.onLongPressStart,
+                          onDoubleTapDown: options.enableDoubleTapZoom
+                              ? _gestures.onDoubleTapDown
+                              : null,
+                          onDoubleTap: options.enableDoubleTapZoom
+                              ? _gestures.onDoubleTap
+                              : null,
+                          child: ColoredBox(
+                            color: options.backgroundColor,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: content,
+                            ),
+                          ),
                         ),
                       ),
                     ),

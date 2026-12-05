@@ -14,7 +14,8 @@ import 'gps_default_platform.dart'
 /// device:
 ///
 /// ```dart
-/// setUp(() => GpsPlatform.instance = FakeGpsPlatform());
+/// // GpsFakePlatform comes from package:flutter_geoatlas/testing.dart.
+/// setUp(() => GpsPlatform.instance = GpsFakePlatform());
 /// ```
 abstract class GpsPlatform {
   /// Constructor for subclasses.

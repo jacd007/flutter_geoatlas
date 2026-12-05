@@ -9,6 +9,7 @@ import '../projection/osm_tile_calculator.dart';
 import '../projection/osm_tile_coordinates.dart';
 import '../tiles/osm_tile_loader.dart';
 import '../tiles/osm_tile_server.dart';
+import 'osm_tile_fade.dart';
 
 /// Paints the tiles of an `OsmTileLayer`.
 ///
@@ -23,7 +24,10 @@ final class OsmTilePainter extends CustomPainter {
     required this.controller,
     required this.loader,
     required this.server,
-  }) : super(repaint: Listenable.merge([controller, loader]));
+    this.colorFilter,
+    this.opacity = 1,
+    this.fade,
+  }) : super(repaint: Listenable.merge([controller, loader, fade?.animation]));
 
   /// Source of the camera.
   final OsmMapController controller;
@@ -33,6 +37,15 @@ final class OsmTilePainter extends CustomPainter {
 
   /// Server, for its zoom range.
   final OsmTileServer server;
+
+  /// Recolors the tiles, or `null` to draw them as they are.
+  final ColorFilter? colorFilter;
+
+  /// Opacity of the whole layer, 0..1.
+  final double opacity;
+
+  /// Fade-in of new tiles, or `null` for none.
+  final OsmTileFade? fade;
 
   /// How many zoom levels up a fallback tile may come from.
   static const int maxFallbackLevels = 4;
@@ -61,7 +74,10 @@ final class OsmTilePainter extends CustomPainter {
     );
     final halfWidth = size.width / 2;
     final halfHeight = size.height / 2;
-    final paint = Paint()..filterQuality = FilterQuality.medium;
+    final paint = Paint()
+      ..filterQuality = FilterQuality.medium
+      ..colorFilter = colorFilter
+      ..color = Color.fromRGBO(0, 0, 0, opacity.clamp(0.0, 1.0));
     final rotated = camera.rotation != 0;
     if (rotated) {
       canvas
@@ -87,17 +103,29 @@ final class OsmTilePainter extends CustomPainter {
       final destination = rotated ? rect.inflate(0.5) : rect;
       final image = loader.imageFor(tile);
       if (image != null) {
+        final wrapped = tile.wrapped();
+        final alpha = fade?.opacityOf(loader.keyOf(wrapped)) ?? 1;
+        if (alpha < 1) {
+          // Fade in over the enlarged parent, not over the background.
+          _paintFallback(canvas, wrapped, destination, paint);
+        }
         canvas.drawImageRect(
           image,
           Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
           destination,
-          paint,
+          alpha < 1
+              ? (Paint()
+                  ..filterQuality = paint.filterQuality
+                  ..colorFilter = colorFilter
+                  ..color = Color.fromRGBO(0, 0, 0, paint.color.a * alpha))
+              : paint,
         );
         continue;
       }
       _paintFallback(canvas, tile.wrapped(), destination, paint);
     }
     if (rotated) canvas.restore();
+    fade?.endFrame();
   }
 
   void _paintFallback(
@@ -133,5 +161,8 @@ final class OsmTilePainter extends CustomPainter {
   bool shouldRepaint(OsmTilePainter oldDelegate) =>
       oldDelegate.controller != controller ||
       oldDelegate.loader != loader ||
-      oldDelegate.server != server;
+      oldDelegate.server != server ||
+      oldDelegate.colorFilter != colorFilter ||
+      oldDelegate.opacity != opacity ||
+      oldDelegate.fade != fade;
 }

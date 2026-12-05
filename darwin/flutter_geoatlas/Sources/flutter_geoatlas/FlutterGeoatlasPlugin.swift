@@ -50,6 +50,8 @@ public class FlutterGeoatlasPlugin: NSObject, FlutterPlugin {
       result(GpsCompassStreamHandler.isAvailable)
     case "getAppIdentifier":
       result(Bundle.main.bundleIdentifier)
+    case "getOfflineDirectory":
+      result(offlineDirectory())
     case "openAppSettings":
       openSettings(appPage: true, result: result)
     case "openLocationSettings":
@@ -92,5 +94,29 @@ public class FlutterGeoatlasPlugin: NSObject, FlutterPlugin {
       }
       result(NSWorkspace.shared.open(url))
     #endif
+  }
+
+  /// Application Support folder for offline tiles: kept until the app is
+  /// removed, unlike Caches or tmp, and excluded from backups. On macOS
+  /// without a sandbox the folder is shared by all apps, so it is namespaced
+  /// by bundle id.
+  private func offlineDirectory() -> String? {
+    guard
+      let base = FileManager.default.urls(
+        for: .applicationSupportDirectory, in: .userDomainMask
+      ).first
+    else { return nil }
+    var url = base
+      .appendingPathComponent(Bundle.main.bundleIdentifier ?? "flutter_geoatlas", isDirectory: true)
+      .appendingPathComponent("flutter_geoatlas_offline", isDirectory: true)
+    do {
+      try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+      var values = URLResourceValues()
+      values.isExcludedFromBackup = true
+      try url.setResourceValues(values)
+    } catch {
+      return nil
+    }
+    return url.path
   }
 }

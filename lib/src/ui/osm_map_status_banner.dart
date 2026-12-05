@@ -5,6 +5,7 @@ import '../map/osm_map_overlay.dart';
 import '../map/osm_map_scope.dart';
 import 'osm_map_status_banner_card.dart';
 import 'osm_map_status_messages.dart';
+import 'osm_safe_area.dart';
 
 /// Shows the most important current [OsmMapIssue] at the top of the map,
 /// with a button to fix it when possible (ask for permission, open the
@@ -28,6 +29,7 @@ class OsmMapStatusBanner extends StatelessWidget implements OsmMapOverlay {
     this.messages = const OsmMapStatusMessages(),
     this.alignment = Alignment.topCenter,
     this.padding = const EdgeInsets.all(12),
+    this.respectSafeArea = true,
     this.builder,
   });
 
@@ -39,6 +41,11 @@ class OsmMapStatusBanner extends StatelessWidget implements OsmMapOverlay {
 
   /// Space between the banner and the map edge.
   final EdgeInsetsGeometry padding;
+
+  /// Add the system insets (notch, status bar, home indicator) to the
+  /// padding, so it stays visible on a full-screen map. Turn it off when
+  /// the map does not reach the screen edges.
+  final bool respectSafeArea;
 
   /// Builds a custom banner for the given issue instead of the default one.
   final Widget Function(BuildContext context, OsmMapIssue issue)? builder;
@@ -64,7 +71,11 @@ class OsmMapStatusBanner extends StatelessWidget implements OsmMapOverlay {
         return Align(
           alignment: alignment,
           child: Padding(
-            padding: padding,
+            padding: OsmSafeArea.pad(
+              context,
+              padding,
+              enabled: respectSafeArea,
+            ),
             child: custom != null
                 ? custom(context, issue)
                 : OsmMapStatusBannerCard(issue: issue, messages: messages),

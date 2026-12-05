@@ -4,7 +4,8 @@ import 'geo_distance_unit.dart';
 import 'geo_lat_lng.dart';
 import 'vincenty_formula.dart';
 
-/// Geographic calculations: distances, bearings, destinations and midpoints.
+/// Geographic calculations: distances, bearings, destinations, midpoints,
+/// point in polygon and distance to a path.
 ///
 /// ```dart
 /// final meters = GeoCalculator.distanceBetween(madrid, paris);
@@ -125,6 +126,109 @@ abstract final class GeoCalculator {
     );
     final lon = lon1 + math.atan2(by, math.cos(lat1) + bx);
     return GeoLatLng.wrapped(_toDegrees(lat), _toDegrees(lon));
+  }
+
+  /// Whether [point] is inside the [polygon] (and outside every ring in
+  /// [holes]), for geofencing. The rings close by themselves.
+  ///
+  /// Edges are straight lines in latitude and longitude, which matches how
+  /// `OsmPolygonLayer` draws them closely for areas up to a few hundred
+  /// kilometers. Rings crossing the antimeridian are handled.
+  static bool containsPoint(
+    List<GeoLatLng> polygon,
+    GeoLatLng point, {
+    List<List<GeoLatLng>> holes = const [],
+  }) {
+    if (!_ringContains(polygon, point)) return false;
+    return !holes.any((hole) => _ringContains(hole, point));
+  }
+
+  static bool _ringContains(List<GeoLatLng> ring, GeoLatLng point) {
+    if (ring.length < 3) return false;
+    // Longitudes relative to the point, taken the short way round, so a
+    // ring crossing the antimeridian stays continuous.
+    double x(GeoLatLng p) {
+      var dx = p.longitude - point.longitude;
+      if (dx > 180) dx -= 360;
+      if (dx < -180) dx += 360;
+      return dx;
+    }
+
+    var inside = false;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      final ax = x(ring[i]);
+      final ay = ring[i].latitude;
+      final bx = x(ring[j]);
+      final by = ring[j].latitude;
+      final crosses = (ay > point.latitude) != (by > point.latitude);
+      if (crosses && 0 < (bx - ax) * (point.latitude - ay) / (by - ay) + ax) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  }
+
+  /// Shortest distance in meters from [point] to the line through [path],
+  /// for example to detect that a user left a route. A single-point path
+  /// gives the distance to that point; an empty one, infinity.
+  ///
+  /// Uses a flat projection around [point]: within about 0.5 % for
+  /// distances and segments up to 100 km.
+  static double distanceToPath(GeoLatLng point, List<GeoLatLng> path) {
+    final nearest = nearestPointOnPath(point, path);
+    return nearest == null ? double.infinity : haversine(point, nearest);
+  }
+
+  /// Point of the line through [path] closest to [point] (snapping a GPS
+  /// fix to a route), or `null` for an empty path. Same approximation as
+  /// [distanceToPath].
+  static GeoLatLng? nearestPointOnPath(GeoLatLng point, List<GeoLatLng> path) {
+    if (path.isEmpty) return null;
+    if (path.length == 1) return path.first;
+    // Local plane in meters around the point.
+    final cosLat = math.cos(point.latitudeInRadians);
+    const metersPerDegree = earthRadiusMeters * math.pi / 180;
+    (double, double) toPlane(GeoLatLng p) {
+      var dx = p.longitude - point.longitude;
+      if (dx > 180) dx -= 360;
+      if (dx < -180) dx += 360;
+      return (
+        dx * cosLat * metersPerDegree,
+        (p.latitude - point.latitude) * metersPerDegree,
+      );
+    }
+
+    var bestDistance = double.infinity;
+    var best = path.first;
+    var previous = toPlane(path.first);
+    for (var i = 1; i < path.length; i++) {
+      final current = toPlane(path[i]);
+      final (ax, ay) = previous;
+      final (bx, by) = current;
+      final abx = bx - ax;
+      final aby = by - ay;
+      final lengthSquared = abx * abx + aby * aby;
+      final t = lengthSquared == 0
+          ? 0.0
+          : ((-ax * abx - ay * aby) / lengthSquared).clamp(0.0, 1.0);
+      final px = ax + abx * t;
+      final py = ay + aby * t;
+      final distance = px * px + py * py;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        final from = path[i - 1];
+        final to = path[i];
+        var lonDelta = to.longitude - from.longitude;
+        if (lonDelta > 180) lonDelta -= 360;
+        if (lonDelta < -180) lonDelta += 360;
+        best = GeoLatLng.wrapped(
+          from.latitude + (to.latitude - from.latitude) * t,
+          from.longitude + lonDelta * t,
+        );
+      }
+      previous = current;
+    }
+    return best;
   }
 
   static double _toRadians(double degrees) => degrees * math.pi / 180;

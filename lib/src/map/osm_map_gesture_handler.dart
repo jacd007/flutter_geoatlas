@@ -35,6 +35,16 @@ final class OsmMapGestureHandler {
 
   Size get _viewport => controller.viewportSize;
 
+  /// [zoom] inside the map's limits, or `null` when it is not a number
+  /// (two fingers on the same pixel give a scale of 0, so `log` is
+  /// `-infinity`). Zooming around a point with an unclamped zoom would move
+  /// the center even when the zoom itself cannot change.
+  double? _clampZoom(double zoom) {
+    if (zoom.isNaN) return null;
+    final options = controller.options;
+    return zoom.clamp(options.minZoom, options.maxZoom).toDouble();
+  }
+
   /// Start of a drag or pinch.
   void onScaleStart(ScaleStartDetails details) {
     controller.stopAnimation();
@@ -59,8 +69,12 @@ final class OsmMapGestureHandler {
     _lastFocal = details.localFocalPoint;
     if (options.enablePinchZoom && details.scale != 1) {
       _wasScaling = true;
-      final newZoom = start.zoom + math.log(details.scale) / math.ln2;
-      camera = camera.zoomAround(details.localFocalPoint, newZoom, _viewport);
+      final newZoom = _clampZoom(
+        start.zoom + math.log(details.scale) / math.ln2,
+      );
+      if (newZoom != null && newZoom != camera.zoom) {
+        camera = camera.zoomAround(details.localFocalPoint, newZoom, _viewport);
+      }
     }
     if (options.enableRotation && details.pointerCount >= 2) {
       // Positive is clockwise, like the camera rotation.
@@ -110,8 +124,10 @@ final class OsmMapGestureHandler {
   void onDoubleTap() {
     final position = _doubleTapPosition ?? _viewport.center(Offset.zero);
     final camera = controller.camera;
+    final newZoom = _clampZoom(camera.zoom + 1);
+    if (newZoom == null || newZoom == camera.zoom) return;
     controller.animateCamera(
-      camera.zoomAround(position, camera.zoom + 1, _viewport),
+      camera.zoomAround(position, newZoom, _viewport),
       source: OsmMapMoveSource.gesture,
     );
   }
@@ -125,10 +141,12 @@ final class OsmMapGestureHandler {
       final scroll = resolved as PointerScrollEvent;
       final delta = -scroll.scrollDelta.dy / 100 * wheelZoomPer100Pixels;
       if (delta == 0) return;
-      controller.stopAnimation();
       final camera = controller.camera;
+      final newZoom = _clampZoom(camera.zoom + delta);
+      if (newZoom == null || newZoom == camera.zoom) return;
+      controller.stopAnimation();
       controller.setCamera(
-        camera.zoomAround(scroll.localPosition, camera.zoom + delta, _viewport),
+        camera.zoomAround(scroll.localPosition, newZoom, _viewport),
         source: OsmMapMoveSource.gesture,
       );
     });

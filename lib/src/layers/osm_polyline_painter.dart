@@ -89,33 +89,42 @@ final class OsmPolylinePainter extends CustomPainter {
     var index = 0;
     var remaining = lengths[0];
     var drawing = true;
+    // Moves the pattern forward by [distance] without drawing; whole
+    // periods leave its state unchanged.
+    void advance(double distance) {
+      var skip = distance % period;
+      while (skip > 0) {
+        if (skip < remaining) {
+          remaining -= skip;
+          skip = 0;
+        } else {
+          skip -= remaining;
+          index = (index + 1) % lengths.length;
+          remaining = lengths[index];
+          drawing = !drawing;
+        }
+      }
+    }
+
     for (var i = 1; i < points.length; i++) {
       final a = points[i - 1];
       final b = points[i];
       final segment = (b - a).distance;
       if (segment == 0) continue;
-      final onScreen = Rect.fromPoints(a, b).overlaps(clip);
-      if (!onScreen) {
-        // Advance the pattern without drawing; whole periods leave its
-        // state unchanged.
-        var skip = segment % period;
-        while (skip > 0) {
-          if (skip < remaining) {
-            remaining -= skip;
-            skip = 0;
-          } else {
-            skip -= remaining;
-            index = (index + 1) % lengths.length;
-            remaining = lengths[index];
-            drawing = !drawing;
-          }
-        }
+      // Dash only the part inside the clip: at high zoom one segment can be
+      // millions of pixels long.
+      final range = _clipRange(a, b, clip);
+      if (range == null) {
+        advance(segment);
         continue;
       }
+      final from = range.$1 * segment;
+      final to = range.$2 * segment;
+      advance(from);
       final direction = (b - a) / segment;
-      var position = 0.0;
-      while (position < segment) {
-        final step = math.min(remaining, segment - position);
+      var position = from;
+      while (position < to) {
+        final step = math.min(remaining, to - position);
         if (drawing) {
           final start = a + direction * position;
           final end = a + direction * (position + step);
@@ -131,8 +140,39 @@ final class OsmPolylinePainter extends CustomPainter {
           drawing = !drawing;
         }
       }
+      advance(segment - to);
     }
     return path;
+  }
+
+  /// Part of the segment from [a] to [b] inside [clip], as fractions
+  /// `(from, to)` of its length, or `null` when it misses the clip
+  /// (Liang-Barsky).
+  static (double, double)? _clipRange(Offset a, Offset b, Rect clip) {
+    final dx = b.dx - a.dx;
+    final dy = b.dy - a.dy;
+    var from = 0.0;
+    var to = 1.0;
+    for (final (p, q) in [
+      (-dx, a.dx - clip.left),
+      (dx, clip.right - a.dx),
+      (-dy, a.dy - clip.top),
+      (dy, clip.bottom - a.dy),
+    ]) {
+      if (p == 0) {
+        if (q < 0) return null;
+        continue;
+      }
+      final t = q / p;
+      if (p < 0) {
+        if (t > to) return null;
+        if (t > from) from = t;
+      } else {
+        if (t < from) return null;
+        if (t < to) to = t;
+      }
+    }
+    return (from, to);
   }
 
   /// Lets taps through to the layers below and the map.

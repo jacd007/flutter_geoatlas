@@ -24,9 +24,13 @@ final class OsmTileIoDiskCache implements OsmTileDiskCache {
   /// * Linux: `$XDG_CACHE_HOME` or `~/.cache`; Windows: `%LOCALAPPDATA%`.
   ///   The shared `/tmp` is avoided there, because other local users could
   ///   plant files in it.
-  OsmTileIoDiskCache({Directory? directory, this.maxBytes = 100 * 1024 * 1024})
-    : directory =
-          directory ?? Directory('${defaultBasePath()}/flutter_geoatlas_tiles');
+  OsmTileIoDiskCache({
+    Directory? directory,
+    this.maxBytes = 100 * 1024 * 1024,
+    this.trims = true,
+  }) : directory =
+           directory ??
+           Directory('${defaultBasePath()}/flutter_geoatlas_tiles');
 
   /// Folder that holds the default cache directory on this platform.
   static String defaultBasePath() {
@@ -50,6 +54,31 @@ final class OsmTileIoDiskCache implements OsmTileDiskCache {
 
   /// Size limit in bytes.
   final int maxBytes;
+
+  /// Whether old tiles are deleted to stay under [maxBytes]. Off for stores
+  /// that must keep everything (downloaded offline regions).
+  final bool trims;
+
+  /// Whether a tile is stored for [key], without reading it.
+  // A single existence check; the asynchronous call keeps it off the UI
+  // isolate's critical path during long region downloads.
+  // ignore: avoid_slow_async_io
+  Future<bool> contains(String key) => _fileFor(key).exists();
+
+  /// Total size of the stored tiles in bytes, measured in a background
+  /// isolate.
+  Future<int> sizeInBytes() {
+    final path = directory.path;
+    return Isolate.run(() {
+      final folder = Directory(path);
+      if (!folder.existsSync()) return 0;
+      var total = 0;
+      for (final entity in folder.listSync(followLinks: false)) {
+        if (entity is File) total += entity.statSync().size;
+      }
+      return total;
+    });
+  }
 
   static const int _writesBetweenTrims = 64;
   int _writesSinceTrim = 0;
@@ -76,22 +105,32 @@ final class OsmTileIoDiskCache implements OsmTileDiskCache {
   @override
   Future<void> write(String key, Uint8List bytes, DateTime expiresAt) async {
     try {
-      if (!_created) {
-        await directory.create(recursive: true);
-        _created = true;
-      }
-      final file = _fileFor(key);
-      // Unpredictable name: concurrent writes of the same tile cannot tear
-      // each other, and nobody can plant a file or link at that path.
-      final temporary = File(
-        '${file.path}.${_random.nextInt(1 << 32).toRadixString(16)}.tmp',
-      );
-      await temporary.writeAsBytes(_encode(key, bytes, expiresAt), flush: true);
-      await temporary.rename(file.path);
+      await writeOrThrow(key, bytes, expiresAt);
     } on FileSystemException {
       return; // Disk full or unavailable: caching is best effort.
     }
-    if (++_writesSinceTrim >= _writesBetweenTrims) {
+  }
+
+  /// Like [write], but throws a [FileSystemException] when the tile cannot
+  /// be stored (disk full, folder unavailable), for stores that must know.
+  Future<void> writeOrThrow(
+    String key,
+    Uint8List bytes,
+    DateTime expiresAt,
+  ) async {
+    if (!_created) {
+      await directory.create(recursive: true);
+      _created = true;
+    }
+    final file = _fileFor(key);
+    // Unpredictable name: concurrent writes of the same tile cannot tear
+    // each other, and nobody can plant a file or link at that path.
+    final temporary = File(
+      '${file.path}.${_random.nextInt(1 << 32).toRadixString(16)}.tmp',
+    );
+    await temporary.writeAsBytes(_encode(key, bytes, expiresAt), flush: true);
+    await temporary.rename(file.path);
+    if (trims && ++_writesSinceTrim >= _writesBetweenTrims) {
       _writesSinceTrim = 0;
       unawaited(trim());
     }

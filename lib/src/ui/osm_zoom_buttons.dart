@@ -9,6 +9,7 @@ import 'osm_control_colors.dart';
 import 'osm_icon.dart';
 import 'osm_icon_shape.dart';
 import 'osm_pressable.dart';
+import 'osm_safe_area.dart';
 
 /// `+` and `-` buttons that zoom the map, in one rounded column. Place it
 /// in `OsmMap.layers`; a button greys out at the zoom limit.
@@ -28,14 +29,25 @@ class OsmZoomButtons extends StatefulWidget implements OsmMapOverlay {
   /// Creates the buttons.
   const OsmZoomButtons({
     super.key,
+    this.respectSafeArea = true,
     this.alignment = Alignment.bottomRight,
     this.padding = const EdgeInsets.fromLTRB(12, 12, 12, 36),
     this.width = 44,
+    this.zoomInLabel = 'Zoom in',
+    this.zoomOutLabel = 'Zoom out',
     this.zoomInIcon = const OsmIcon(OsmIconShape.plus),
     this.zoomOutIcon = const OsmIcon(OsmIconShape.minus),
     this.iconColor,
     this.backgroundColor,
   });
+
+  /// Add the system insets (notch, status bar, home indicator) from
+  /// [MediaQuery] to the padding, so it stays visible on a full-screen map.
+  /// Inside a `SafeArea` or a `Scaffold` body under an app bar those insets
+  /// are already removed, so this changes nothing there. Turn it off when
+  /// the map is inset by other means (padding, a card) and the insets still
+  /// reach it.
+  final bool respectSafeArea;
 
   /// Corner of the map.
   final AlignmentGeometry alignment;
@@ -46,6 +58,12 @@ class OsmZoomButtons extends StatefulWidget implements OsmMapOverlay {
 
   /// Width of the column (each button is square).
   final double width;
+
+  /// What screen readers announce for the zoom-in button.
+  final String zoomInLabel;
+
+  /// What screen readers announce for the zoom-out button.
+  final String zoomOutLabel;
 
   /// Icon of the zoom-in button.
   final Widget zoomInIcon;
@@ -144,7 +162,11 @@ class _OsmZoomButtonsState extends State<OsmZoomButtons> {
     return Align(
       alignment: widget.alignment,
       child: Padding(
-        padding: widget.padding,
+        padding: OsmSafeArea.pad(
+          context,
+          widget.padding,
+          enabled: widget.respectSafeArea,
+        ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: widget.backgroundColor ?? colors.background,
@@ -164,7 +186,7 @@ class _OsmZoomButtonsState extends State<OsmZoomButtons> {
               children: [
                 half(
                   icon: widget.zoomInIcon,
-                  label: 'Zoom in',
+                  label: widget.zoomInLabel,
                   onTap: _canZoomIn
                       ? () => unawaited(controller.zoomIn())
                       : null,
@@ -176,7 +198,7 @@ class _OsmZoomButtonsState extends State<OsmZoomButtons> {
                 ),
                 half(
                   icon: widget.zoomOutIcon,
-                  label: 'Zoom out',
+                  label: widget.zoomOutLabel,
                   onTap: _canZoomOut
                       ? () => unawaited(controller.zoomOut())
                       : null,

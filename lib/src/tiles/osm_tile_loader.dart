@@ -24,7 +24,8 @@ import 'osm_tile_status.dart';
 /// * Transient failures (no connection, 5xx, 429) are retried with
 ///   exponential backoff up to once a minute, and at once when the network
 ///   comes back. Permanent failures (404, undecodable image) are retried
-///   after [permanentErrorCooldown].
+///   once [permanentErrorCooldown] has passed, the next time the map asks
+///   for its tiles ([setNeeded], called on every camera change).
 /// * Images larger than [maxImageDimension] pixels per side are rejected
 ///   before decoding, so a hostile server cannot exhaust memory.
 ///
@@ -87,7 +88,10 @@ final class OsmTileLoader extends ChangeNotifier {
   int get activeLoads => _inFlight.length;
 
   /// Cache key of [tile] (its column is wrapped first).
-  String keyOf(OsmTileCoordinates tile) {
+  String keyOf(OsmTileCoordinates tile) => keyFor(server, tile);
+
+  /// Cache key of [tile] from [server], shared by every cache and store.
+  static String keyFor(OsmTileServer server, OsmTileCoordinates tile) {
     final t = tile.wrapped();
     return '${server.cacheKey}|${t.z}/${t.x}/${t.y}';
   }
@@ -107,9 +111,21 @@ final class OsmTileLoader extends ChangeNotifier {
   /// missing ones and cancels loads no longer needed.
   void setNeeded(List<OsmTileCoordinates> tiles) {
     if (_disposed) return;
-    // Called on every camera frame; nothing to do while the tile set is
-    // unchanged.
-    if (listEquals(tiles, _lastRequested)) return;
+    // Called on every camera frame; while the tile set is unchanged only
+    // failed tiles whose wait has ended need work (permanent errors have no
+    // timer).
+    if (listEquals(tiles, _lastRequested)) {
+      if (_errors.keys.any(
+        (key) =>
+            _needed.containsKey(key) &&
+            !_inFlight.containsKey(key) &&
+            !_isWaitingForRetry(key) &&
+            !_queue.any((tile) => keyOf(tile) == key),
+      )) {
+        _rebuildQueue();
+      }
+      return;
+    }
     _lastRequested = List.unmodifiable(tiles);
     final needed = LinkedHashMap<String, OsmTileCoordinates>();
     for (final tile in tiles) {
@@ -229,12 +245,48 @@ final class OsmTileLoader extends ChangeNotifier {
         unawaited(_disk.write(key, response.bytes, expiresAt));
       }
     } on Object catch (error) {
-      if (!token.isCancelled && !_memory.contains(key)) _fail(key, error);
+      if (!token.isCancelled && !_memory.contains(key)) {
+        _fail(key, error);
+        if (error is OsmTileDownloadException && error.isNetworkFailure) {
+          unawaited(_loadSavedAncestor(tile));
+        }
+      }
     } finally {
       if (identical(_inFlight[key], token)) _inFlight.remove(key);
       _pump();
     }
   }
+
+  /// Without a connection, loads the nearest ancestor of [tile] saved on
+  /// disk (up to [maxSavedAncestorLevels] zoom levels up), so the painter
+  /// can draw it enlarged instead of an empty square.
+  Future<void> _loadSavedAncestor(OsmTileCoordinates tile) async {
+    OsmTileCoordinates? ancestor = tile.wrapped();
+    for (var level = 1; level <= maxSavedAncestorLevels; level++) {
+      ancestor = ancestor?.parent;
+      if (ancestor == null || _disposed) return;
+      final key = keyOf(ancestor);
+      if (_memory.contains(key)) return;
+      try {
+        final cached = await _disk.read(key);
+        if (cached == null) continue;
+        final image = await _tryDecode(cached.bytes);
+        if (image == null) continue;
+        if (_disposed) {
+          image.dispose();
+          return;
+        }
+        _store(key, image);
+        return;
+      } on Object {
+        return;
+      }
+    }
+  }
+
+  /// How many zoom levels up [_loadSavedAncestor] looks. Matches the
+  /// painter's fallback depth.
+  static const int maxSavedAncestorLevels = 4;
 
   void _store(String key, ui.Image image) {
     _lastTileBytes = image.width * image.height * 4;

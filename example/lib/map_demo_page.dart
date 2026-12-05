@@ -89,6 +89,18 @@ class _MapDemoPageState extends State<MapDemoPage> {
           polygons: const [OsmPolygon(points: _retiro, id: 'Retiro')],
           onTap: (polygon, _) => _show('Area: ${polygon.id}'),
         ),
+        OsmCircleLayer(
+          circles: const [
+            OsmCircle(
+              center: GeoLatLng(40.4153, -3.6844),
+              radiusMeters: 250,
+              fillColor: Color(0x3343A047),
+              borderColor: Color(0xFF43A047),
+              id: 'Palacio de Cristal, 250 m',
+            ),
+          ],
+          onTap: (circle, _) => _show('Circle: ${circle.id}'),
+        ),
         OsmPolylineLayer(
           polylines: const [
             OsmPolyline(

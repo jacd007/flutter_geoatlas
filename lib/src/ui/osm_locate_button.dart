@@ -10,6 +10,7 @@ import 'osm_control_colors.dart';
 import 'osm_icon.dart';
 import 'osm_icon_shape.dart';
 import 'osm_map_button.dart';
+import 'osm_safe_area.dart';
 
 /// Button that centers the map on the user and resumes following them.
 /// While `OsmMapController.isFollowingUser` is `true` (initially, and after
@@ -28,6 +29,7 @@ class OsmLocateButton extends StatelessWidget implements OsmMapOverlay {
   /// Creates the button.
   const OsmLocateButton({
     super.key,
+    this.respectSafeArea = true,
     this.alignment = Alignment.bottomRight,
     this.padding = const EdgeInsets.fromLTRB(12, 12, 12, 148),
     this.size = 44,
@@ -36,8 +38,17 @@ class OsmLocateButton extends StatelessWidget implements OsmMapOverlay {
     this.followingIcon = const OsmIcon(OsmIconShape.locateActive),
     this.followingColor,
     this.headingMode = false,
+    this.semanticLabel = 'My location',
     this.headingIcon = const OsmIcon(OsmIconShape.locateHeading),
   });
+
+  /// Add the system insets (notch, status bar, home indicator) from
+  /// [MediaQuery] to the padding, so it stays visible on a full-screen map.
+  /// Inside a `SafeArea` or a `Scaffold` body under an app bar those insets
+  /// are already removed, so this changes nothing there. Turn it off when
+  /// the map is inset by other means (padding, a card) and the insets still
+  /// reach it.
+  final bool respectSafeArea;
 
   /// Corner of the map. The default padding leaves room for
   /// `OsmZoomButtons` below it.
@@ -65,6 +76,9 @@ class OsmLocateButton extends StatelessWidget implements OsmMapOverlay {
   /// user's heading.
   final bool headingMode;
 
+  /// What screen readers announce for the button.
+  final String semanticLabel;
+
   /// Icon while the map follows the user and their heading.
   final Widget headingIcon;
 
@@ -75,7 +89,7 @@ class OsmLocateButton extends StatelessWidget implements OsmMapOverlay {
     return Align(
       alignment: alignment,
       child: Padding(
-        padding: padding,
+        padding: OsmSafeArea.pad(context, padding, enabled: respectSafeArea),
         child: ListenableBuilder(
           listenable: Listenable.merge([
             controller.isFollowingUser,
@@ -90,7 +104,7 @@ class OsmLocateButton extends StatelessWidget implements OsmMapOverlay {
                   ? headingIcon
                   : (following ? followingIcon : icon),
               iconColor: following ? primary : null,
-              semanticLabel: 'My location',
+              semanticLabel: semanticLabel,
               size: size,
               onPressed: () async {
                 if (following && headingMode) {
@@ -111,6 +125,8 @@ class OsmLocateButton extends StatelessWidget implements OsmMapOverlay {
                   return;
                 }
                 final result = await GpsLocator.instance.getCurrentPosition();
+                // The map may have closed while waiting for the fix.
+                if (!context.mounted) return;
                 if (result case GpsPositionFound(:final position)) {
                   unawaited(
                     controller.animateTo(

@@ -100,6 +100,13 @@ class FlutterGeoatlasPlugin : FlutterPlugin, ActivityAware, MethodChannel.Method
                 location.getCurrentPosition(GpsRequestOptions.from(call.arguments), result)
             "getLastKnownPosition" -> result.success(location.lastKnownPosition())
             "getAppIdentifier" -> result.success(context?.packageName)
+            // Private app storage that the system does not clear by itself,
+            // excluded from Auto Backup (tiles would exceed its quota).
+            "getOfflineDirectory" -> result.success(
+                context?.noBackupFilesDir?.let {
+                    java.io.File(it, "flutter_geoatlas_offline").absolutePath
+                },
+            )
             "isCompassAvailable" -> result.success(compassHandler?.isAvailable() ?: false)
             "openAppSettings" -> result.success(openSettings(appDetails = true))
             "openLocationSettings" -> result.success(openSettings(appDetails = false))

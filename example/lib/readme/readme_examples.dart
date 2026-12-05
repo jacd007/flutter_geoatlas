@@ -159,6 +159,112 @@ abstract final class ReadmeExamples {
     // readme:end
   }
 
+  /// Circles with a radius in meters.
+  static Widget circles() =>
+      // readme:circles
+      OsmCircleLayer(
+        circles: const [
+          OsmCircle(
+            center: GeoLatLng(40.4168, -3.7038),
+            radiusMeters: 500, // Grows and shrinks with the zoom.
+            id: 'delivery-area',
+          ),
+        ],
+        onTap: (circle, position) => print('Inside ${circle.id}'),
+      );
+  // readme:end
+
+  /// Routes from a routing service, geofences and off-route checks.
+  static void paths(String encodedRoute, GeoLatLng user) {
+    // readme:paths
+    // OSRM, GraphHopper and Google return routes as encoded polylines with
+    // precision 5; Valhalla and OSRM "polyline6" use 6.
+    final route = GeoPolylineCodec.decode(encodedRoute);
+    final valhalla = GeoPolylineCodec.decode(encodedRoute, precision: 6);
+
+    final offRoute = GeoCalculator.distanceToPath(user, route) > 50; // meters
+    final snapped = GeoCalculator.nearestPointOnPath(user, route);
+
+    const zone = [
+      GeoLatLng(40.42, -3.71),
+      GeoLatLng(40.42, -3.69),
+      GeoLatLng(40.41, -3.69),
+      GeoLatLng(40.41, -3.71),
+    ];
+    final inside = GeoCalculator.containsPoint(zone, user);
+    print('$offRoute $snapped $inside ${valhalla.length}');
+    print(GeoPolylineCodec.encode(route));
+    // readme:end
+  }
+
+  /// Dark tiles, opacity and fade-in.
+  static Widget tileAppearance() =>
+      // readme:tile-appearance
+      OsmTileLayer(
+        server: OsmTileServer.openStreetMap(),
+        darkModeFilter: OsmTileFilters.dark, // Only in system dark mode.
+        // colorFilter: OsmTileFilters.grayscale, // Always.
+        opacity: 0.9,
+        fadeInDuration: const Duration(milliseconds: 200),
+      );
+  // readme:end
+
+  /// Offline tiles.
+  static Future<void> offline() async {
+    // readme:offline
+    // One store for the app (keep it in a global or your state management).
+    final offline = OsmOfflineTiles();
+
+    // Plug and play: every tile the user sees is kept on the device.
+    OsmMap.simple(offline: offline);
+    // Or on a layer:
+    OsmTileLayer(server: OsmTileServer.openStreetMap(), offline: offline);
+
+    // Download an area in advance (servers that allow it; not OSM's own).
+    final myServer = OsmTileServer(
+      urlTemplate: 'https://tiles.example.com/{z}/{x}/{y}.png',
+      attribution: '© Example Maps © OpenStreetMap contributors',
+    );
+    const city = GeoLatLngBounds(
+      south: 40.36,
+      west: -3.78,
+      north: 40.48,
+      east: -3.60,
+    );
+    print(OsmOfflineTiles.tileCount(city, 10, 15)); // Estimate first.
+    await for (final progress in offline.downloadRegion(
+      server: myServer,
+      bounds: city,
+      minZoom: 10,
+      maxZoom: 15,
+    )) {
+      print('${(progress.fraction * 100).round()} %');
+    }
+
+    print(await offline.sizeInBytes());
+    await offline.clearViewed(); // Keeps downloaded regions.
+    // readme:end
+  }
+
+  /// Screen reader labels.
+  static Widget accessibility() =>
+      // readme:accessibility
+      OsmMap(
+        semanticLabel: 'Map of nearby shops',
+        layers: [
+          OsmTileLayer(server: OsmTileServer.openStreetMap()),
+          const OsmMarkerLayer(
+            markers: [
+              OsmMarker(
+                position: GeoLatLng(40.4168, -3.7038),
+                semanticLabel: 'Café Central, open until 22:00',
+              ),
+            ],
+          ),
+        ],
+      );
+  // readme:end
+
   /// Rotating the map.
   static List<Widget> rotation(OsmMapController controller) {
     // readme:rotation

@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'gps_demo_page.dart';
 import 'map_demo_page.dart';
 
+/// Tiles the user sees are kept on the device, so the map works offline.
+final OsmOfflineTiles offlineTiles = OsmOfflineTiles();
+
 /// The one-line map: `OsmMap.simple(followUser: true)`.
 class SimpleMapPage extends StatelessWidget {
   /// Creates the page.
@@ -32,6 +35,7 @@ class SimpleMapPage extends StatelessWidget {
     ),
     body: OsmMap.simple(
       followUser: true,
+      offline: offlineTiles,
       messages: const OsmMapStatusMessages.spanish(),
     ),
   );

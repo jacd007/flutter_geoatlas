@@ -32,3 +32,6 @@ migrate_working_dir/
 
 # Internal pre-release notes: not part of the repository.
 /PLAN_PRE_PUBLICACION.md
+
+# Claude Code local state and worktrees
+/.claude/

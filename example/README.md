@@ -3,9 +3,11 @@
 Three screens:
 
 - **OsmMap.simple** (home): the one-line map that follows the user, with a
-  compass that appears when the map is rotated.
+  compass that appears when the map is rotated. Tiles you see are kept on
+  the device (`OsmOfflineTiles`), so it also works offline.
 - **Layers**: tiles, an area, a route, markers with a
-  `markerBuilder`, the user position, zoom buttons and a compass. Tap shapes and
+  `markerBuilder`, a circle in meters, the user position, zoom buttons and
+  a compass. Tap shapes and
   markers, long-press the map, or twist two fingers to rotate it (the
   compass turns it back north).
 - **GPS demo**: permission, single position and position stream, without a
@@ -28,6 +30,7 @@ Integration tests on a device or simulator (see each file for the setup):
 flutter test integration_test/tiles_test.dart    # real tiles (network)
 flutter test integration_test/gps_test.dart      # simulated GPS position
 flutter test integration_test/compass_test.dart  # device compass
+flutter test integration_test/offline_test.dart  # offline store (network)
 ```
 
 `integration_test/showcase_test.dart` drives the app for the README
