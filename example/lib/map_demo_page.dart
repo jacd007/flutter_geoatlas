@@ -108,6 +108,8 @@ class _MapDemoPageState extends State<MapDemoPage> {
         ),
         const OsmUserLocationLayer(follow: OsmUserLocationFollow.once),
         const OsmZoomButtons(),
+        // Shown while the map is rotated (twist two fingers).
+        const OsmCompassButton(),
       ],
     ),
   );

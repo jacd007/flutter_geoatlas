@@ -29,6 +29,9 @@ the user, then markers, a route and an area. Regenerate these images with
   pinch, double tap, mouse wheel, trackpad and keyboard.
 - **Layers**: markers built from any widget (`markerBuilder`), polylines
   (borders, dashes), polygons (holes), all tappable.
+- **Rotation**: two-finger twist and trackpad rotation, a compass button
+  that turns the map back north, and a navigation mode where the map turns
+  with the user's heading.
 - **User location**: blue dot, accuracy circle at real scale, heading
   sector driven by the compass, smooth motion, follow mode.
 - **GPS**: permissions, one-shot position, streams with distance and time
@@ -64,6 +67,7 @@ Minimums: Android 7.0 (API 24), iOS 15, macOS 12, Flutter 3.47.
 - [User location](#user-location)
 - [Controls and overlays](#controls-and-overlays)
 - [Camera and events](#camera-and-events)
+- [Rotation](#rotation)
 - [GPS without a map](#gps-without-a-map)
 - [Geographic calculations](#geographic-calculations)
 - [Tile servers and the OpenStreetMap policy](#tile-servers-and-the-openstreetmap-policy)
@@ -76,7 +80,7 @@ Minimums: Android 7.0 (API 24), iOS 15, macOS 12, Flutter 3.47.
 
 ```yaml
 dependencies:
-  flutter_geoatlas: ^0.1.0
+  flutter_geoatlas: ^0.1.1
 ```
 
 The package does not use Material or Cupertino: the map controls draw
@@ -159,8 +163,13 @@ between the tiles and the user position:
 - `followUser` (default `true`): center on the user at `followZoom`
   (default 16) and keep following them. The "my location" button is shown
   only in this mode.
+- `followHeading` (default `false`): also turn the map so the direction
+  the user faces points up; the "my location" button then switches this
+  mode on and off.
 - `showUserLocation` (default `true`): show the user position without
   following. It only matters with `followUser: false`.
+- `showCompass` (default `true`): a compass above the other buttons while
+  the map is rotated; tapping it turns the map back north.
 - `showZoomButtons` and `showStatusBanner` (default `true`), `tileServer`
   (default OpenStreetMap) and `messages` (banner texts).
 
@@ -305,9 +314,10 @@ OsmUserLocationLayer(
 
 - The heading sector follows the **compass** when the device has one, and
   otherwise the GPS direction of travel (only known while moving).
-- With `OsmUserLocationFollow.always` the map follows the user until they
-  pan or zoom it themselves (drag, pinch, double tap, mouse wheel or
-  keyboard); the zoom buttons do not stop it. An `OsmLocateButton` centers
+- With `OsmUserLocationFollow.always` (or `alwaysWithHeading`, see
+  [Rotation](#rotation)) the map follows the user until they move it
+  themselves (drag, pinch, twist, double tap, mouse wheel or keyboard); the
+  zoom buttons do not stop it. An `OsmLocateButton` centers
   the map at once and resumes following. Setting
   `controller.isFollowingUser.value = true` resumes it from the next
   position update.
@@ -321,9 +331,12 @@ OsmUserLocationLayer(
 
 ## Controls and overlays
 
-`OsmZoomButtons` and `OsmLocateButton` draw their own icons (`OsmIcon`)
-and follow the system light or dark mode (`OsmControlColors`); pass
-`iconColor`, `backgroundColor` or `followingColor` to match your app.
+`OsmZoomButtons`, `OsmLocateButton` and `OsmCompassButton` draw their own
+icons (`OsmIcon`) and follow the system light or dark mode
+(`OsmControlColors`). To match your app, pass `iconColor` and
+`backgroundColor` to `OsmZoomButtons`, `iconColor` to `OsmCompassButton`,
+or `followingColor` to `OsmLocateButton`; for full control, change
+`OsmControlColors` or build your own button with `OsmMapButton`.
 Every icon can be replaced by any widget, such as an `Icon` from
 `material_ui` or `cupertino_ui` (Cupertino icons also need the
 `cupertino_icons` package):
@@ -345,8 +358,8 @@ look. Its texts come in English (`OsmMapStatusMessages()`) and Spanish
 
 The "my location" icon shows the following state while
 `controller.isFollowingUser` is `true`. That flag starts as `true` and
-gestures clear it, so use the button with
-`OsmUserLocationFollow.always`.
+gestures clear it, so use the button with `OsmUserLocationFollow.always`
+or `alwaysWithHeading`.
 
 Your own controls should implement `OsmMapOverlay`: overlays sit above the
 map gestures, so their taps respond at once and never move the map.
@@ -405,7 +418,60 @@ Events are a sealed `OsmMapEvent`: `OsmMapTapEvent`,
 `OsmMapLongPressEvent`, `OsmMapMoveStartEvent`, `OsmMapMoveEvent` (every
 frame) and `OsmMapMoveEndEvent`. Each move says whether it came from a
 `gesture`, an `animation` or `code`. Get them from `OsmMap(onEvent: ...)` or
-`controller.events`.
+`controller.events`. In heading mode every heading update turns the map
+with a `code` move, so expect a steady flow of move events.
+
+## Rotation
+
+```dart
+// Two-finger twist and trackpad rotation are on by default.
+const options = OsmMapOptions(
+  initialCamera: OsmMapCamera(
+    center: GeoLatLng(40.4168, -3.7038),
+    zoom: 15,
+    rotation: 30, // Degrees clockwise; 0 is north up.
+  ),
+  rotationThreshold: 15, // Twist needed before the map turns.
+  // enableRotation: false, // Turn the gesture off.
+);
+
+// In heading mode the next heading overrides these: call resetNorth()
+// or set controller.isFollowingHeading.value = false first.
+controller.moveTo(rotation: 90); // North on the right.
+unawaited(controller.animateTo(rotation: 0)); // The short way round.
+unawaited(controller.resetNorth()); // Same, and stops heading mode.
+print(controller.rotation);
+
+// Navigation style: the direction the user faces points up. The
+// locate button switches between following and following with
+// heading; the compass appears while the map is rotated.
+final layers = [
+  const OsmUserLocationLayer(
+    follow: OsmUserLocationFollow.alwaysWithHeading,
+  ),
+  const OsmLocateButton(headingMode: true),
+  const OsmCompassButton(),
+];
+```
+
+- `rotation` is in degrees **clockwise**: at 90 north points right. To put
+  a compass heading at the top, use `-heading` (facing east, 90°, needs a
+  rotation of -90°, stored as 270). `OsmUserLocationFollow.alwaysWithHeading`
+  does this for you.
+- Markers, the attribution and the controls stay upright; tiles, routes,
+  areas and the heading sector turn with the map. `toScreen`,
+  `toCoordinate` and tap events account for the rotation.
+- `visibleBounds` is the north-up box around the turned screen, so it is
+  larger than the screen while the map is rotated.
+- Heading mode stops when the user twists the map, taps the compass or
+  `resetNorth` runs. Panning pauses it with the follow; the locate button
+  resumes both. `moveTo` and `animateTo` with a rotation do not stop it,
+  so the next heading overrides them: call `resetNorth()` or set
+  `controller.isFollowingHeading.value = false` first.
+- Heading mode needs a heading: a `headingStream`, the compass or, without
+  one, the GPS direction of travel, which is only known while moving.
+  Without any of them (for example on desktop browsers) the map keeps its
+  last rotation.
 
 ## GPS without a map
 
@@ -503,7 +569,7 @@ are run by volunteers. Their
 applies to your app. The package already follows it:
 
 - Requests carry a User-Agent built from your app id
-  (`com.example.app flutter_geoatlas/0.1.0 ...`). On the web the browser
+  (`com.example.app flutter_geoatlas/0.1.1 ...`). On the web the browser
   sets its own User-Agent and sends the page as `Referer`, which the policy
   accepts.
 - The attribution "© OpenStreetMap contributors" is shown. Only hide it
@@ -608,6 +674,9 @@ packages can be imported alongside flutter_geoatlas while you migrate.
 | `MapOptions(initialCenter:, initialZoom:)` | `OsmMapOptions(initialCamera: OsmMapCamera(center:, zoom:))` |
 | `MapController.move(center, zoom)` | `OsmMapController.moveTo(center:, zoom:)` or `animateTo` |
 | `MapCamera` | `OsmMapCamera` |
+| `MapOptions(initialRotation:)` | `OsmMapCamera(rotation:)` |
+| `MapController.rotate(degrees)` | `OsmMapController.moveTo(rotation:)` or `animateTo` |
+| `InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate)` | `OsmMapOptions(enableRotation: false)` |
 | `TileLayer(urlTemplate:, userAgentPackageName:)` | `OsmTileLayer(server: OsmTileServer(urlTemplate:))` (User-Agent automatic) |
 | `MarkerLayer` / `Marker(point:, child:)` | `OsmMarkerLayer` / `OsmMarker(position:, child:)` |
 | `PolylineLayer` / `Polyline` | `OsmPolylineLayer` / `OsmPolyline` |
@@ -636,13 +705,14 @@ Differences to keep in mind:
   is `null` when unknown (no `-1` or `0` placeholders). The direction the
   phone faces comes from `GpsCompass`.
 - **Permissions on Android** are already in the package manifest.
+- **Rotation**: `rotation` is in degrees clockwise (90 puts north on the
+  right). If a migrated map turns the wrong way, negate the value.
 - **User-Agent**: no `userAgentPackageName` is needed; it is built from your
   app id. `OsmTileServer(userAgent:)` replaces the whole header, so only use
   it when you need a specific value.
 
 ## Limitations and roadmap
 
-- No map rotation yet (planned for 0.1.1).
 - Windows and Linux are planned for 0.2.0.
 - Raster tiles only (no vector tiles) and no offline region download.
 - Desktop computers usually locate through Wi-Fi or IP, so accuracy is

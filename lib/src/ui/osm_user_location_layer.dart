@@ -122,6 +122,7 @@ class _OsmUserLocationLayerState extends State<OsmUserLocationLayer>
   GpsPosition? _lastPosition;
   double? _compassHeading;
   bool _centeredOnce = false;
+  bool _headingModeApplied = false;
   bool _blocked = false;
   bool _paused = false;
 
@@ -129,6 +130,9 @@ class _OsmUserLocationLayerState extends State<OsmUserLocationLayer>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // The map turns with the drawn (animated) heading, so the heading
+    // sector stays pointing up and the turn is as smooth as the marker.
+    _fix.addListener(_onFixChanged);
     _subscribePositions();
     _subscribeHeadings();
     final cached = widget.positionStream == null
@@ -140,7 +144,21 @@ class _OsmUserLocationLayerState extends State<OsmUserLocationLayer>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _controller = OsmMapScope.of(context).controller;
+    final controller = OsmMapScope.of(context).controller;
+    if (controller != _controller) {
+      _controller?.isFollowingHeading.removeListener(_onHeadingModeChanged);
+      _controller?.isFollowingUser.removeListener(_onHeadingModeChanged);
+      _controller = controller;
+      // Also on isFollowingUser: resuming the follow turns the map at once,
+      // even when no new heading arrives (no compass, standing still).
+      controller.isFollowingHeading.addListener(_onHeadingModeChanged);
+      controller.isFollowingUser.addListener(_onHeadingModeChanged);
+    }
+    if (!_headingModeApplied &&
+        widget.follow == OsmUserLocationFollow.alwaysWithHeading) {
+      _headingModeApplied = true;
+      controller.isFollowingHeading.value = true;
+    }
   }
 
   @override
@@ -154,6 +172,13 @@ class _OsmUserLocationLayerState extends State<OsmUserLocationLayer>
     if (oldWidget.headingStream != widget.headingStream ||
         oldWidget.useCompass != widget.useCompass) {
       _subscribeHeadings();
+    }
+    if (oldWidget.follow != widget.follow) {
+      if (widget.follow == OsmUserLocationFollow.alwaysWithHeading) {
+        _controller?.isFollowingHeading.value = true;
+      } else if (oldWidget.follow == OsmUserLocationFollow.alwaysWithHeading) {
+        _controller?.isFollowingHeading.value = false;
+      }
     }
   }
 
@@ -185,7 +210,10 @@ class _OsmUserLocationLayerState extends State<OsmUserLocationLayer>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _controller?.clearIssues(_isLocationIssue);
+    _controller
+      ?..clearIssues(_isLocationIssue)
+      ..isFollowingHeading.removeListener(_onHeadingModeChanged)
+      ..isFollowingUser.removeListener(_onHeadingModeChanged);
     unawaited(_positions?.cancel());
     unawaited(_headings?.cancel());
     _motion.dispose();
@@ -301,7 +329,7 @@ class _OsmUserLocationLayerState extends State<OsmUserLocationLayer>
     final shouldCenter = switch (widget.follow) {
       OsmUserLocationFollow.never => false,
       OsmUserLocationFollow.once => !_centeredOnce,
-      OsmUserLocationFollow.always =>
+      OsmUserLocationFollow.always || OsmUserLocationFollow.alwaysWithHeading =>
         !_centeredOnce || controller.isFollowingUser.value,
     };
     if (!shouldCenter) return;
@@ -320,6 +348,26 @@ class _OsmUserLocationLayerState extends State<OsmUserLocationLayer>
             : widget.moveDuration,
       ),
     );
+  }
+
+  void _onHeadingModeChanged() => _onFixChanged();
+
+  /// Turns the map so the drawn heading points up, while following the
+  /// user in heading mode. Only the rotation changes, so a centering
+  /// animation in progress continues.
+  void _onFixChanged() {
+    final controller = _controller;
+    final heading = _fix.value?.headingDegrees;
+    if (controller == null || heading == null) return;
+    final following =
+        widget.follow == OsmUserLocationFollow.always ||
+        widget.follow == OsmUserLocationFollow.alwaysWithHeading;
+    if (!following ||
+        !controller.isFollowingUser.value ||
+        !controller.isFollowingHeading.value) {
+      return;
+    }
+    controller.setCamera(controller.camera.copyWith(rotation: -heading));
   }
 
   double? _travelHeading(GpsPosition position) {

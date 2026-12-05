@@ -11,4 +11,11 @@ enum OsmIconShape {
 
   /// Target ring with a filled center: "following my location".
   locateActive,
+
+  /// Navigation arrow pointing up: "following my location and heading".
+  locateHeading,
+
+  /// Compass needle with a filled north half pointing up. `OsmCompassButton`
+  /// turns it with the map.
+  compass,
 }

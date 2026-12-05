@@ -47,6 +47,40 @@ final class OsmIconPainter extends CustomPainter {
         if (shape == OsmIconShape.locateActive) {
           canvas.drawCircle(center, 3.5, Paint()..color = color);
         }
+      case OsmIconShape.locateHeading:
+        final arrow = Path()
+          ..moveTo(12, 2.5)
+          ..lineTo(19.5, 20.5)
+          ..lineTo(12, 16.5)
+          ..lineTo(4.5, 20.5)
+          ..close();
+        canvas.drawPath(
+          arrow,
+          Paint()
+            ..color = color
+            ..strokeJoin = StrokeJoin.round,
+        );
+      case OsmIconShape.compass:
+        final north = Path()
+          ..moveTo(12, 2)
+          ..lineTo(16.5, 12)
+          ..lineTo(7.5, 12)
+          ..close();
+        final south = Path()
+          ..moveTo(12, 22)
+          ..lineTo(16.5, 12)
+          ..lineTo(7.5, 12)
+          ..close();
+        canvas
+          ..drawPath(north, Paint()..color = color)
+          ..drawPath(
+            south,
+            Paint()
+              ..color = color
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5
+              ..strokeJoin = StrokeJoin.round,
+          );
     }
     canvas.restore();
   }

@@ -1,3 +1,36 @@
+## 0.1.1
+
+Map rotation.
+
+* `OsmMapCamera.rotation`: degrees clockwise. The controller normalizes it
+  to `[0, 360)`; the camera itself keeps the value it is given. `toScreen`,
+  `toCoordinate`, `panBy`, `zoomAround`, `visibleBounds` and
+  `fitBounds(rotation:)` account for it. New: `rotateAround`, `isNorthUp`,
+  `rotatedViewportSize`, `rotationRadians`, `normalizeRotation`,
+  `rotateToScreen`, `rotateFromScreen` and `copyWith(rotation:)`. Equality,
+  `hashCode` and `toString` include the rotation.
+* Two-finger twist and trackpad rotation, on by default.
+  `OsmMapOptions.enableRotation` turns them off; `rotationThreshold`
+  (10°) keeps a pinch from turning the map by accident.
+* `OsmMapController`: `rotation`, `moveTo(rotation:)`,
+  `animateTo(rotation:)` (the short way round) and `resetNorth()`.
+  `fitBounds` keeps the rotation.
+* Tiles, polylines, polygons and the heading sector turn with the map;
+  markers, the attribution and the controls stay upright.
+* `OsmCompassButton`: shows where north is while the map is rotated and
+  turns it back north when tapped (`hideWhenNorthUp: false` keeps it
+  always visible).
+* Heading mode: `OsmUserLocationFollow.alwaysWithHeading` turns the map so
+  the direction the user faces points up.
+  `OsmMapController.isFollowingHeading` tells whether it is on;
+  `OsmLocateButton(headingMode: true, headingIcon: ...)` switches it while
+  following. Rotating from code does not stop it.
+  New icons: `OsmIconShape.compass` and `OsmIconShape.locateHeading`.
+* `OsmMap.simple`: `showCompass` (default `true`) and `followHeading`
+  (default `false`).
+* An animated move only changes the values it animates, so the compass can
+  keep turning the map while it centers on the user.
+
 ## 0.1.0
 
 First release. OpenStreetMap maps and device location for Flutter with zero

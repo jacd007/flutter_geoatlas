@@ -67,8 +67,10 @@ final class OsmUserLocationPainter extends CustomPainter {
     if (style.showHeading && heading != null) {
       final radius = style.headingSectorRadius;
       final sweep = style.headingSectorDegrees * math.pi / 180;
-      // Compass 0° is north (up); canvas angle 0 is east (right).
-      final start = (heading - 90) * math.pi / 180 - sweep / 2;
+      // Compass 0° is north (up on an unrotated map); canvas angle 0 is
+      // east (right). The sector turns with the map.
+      final start =
+          (heading + camera.rotation - 90) * math.pi / 180 - sweep / 2;
       final rect = Rect.fromCircle(center: center, radius: radius);
       final color = style.effectiveHeadingColor;
       canvas.drawArc(

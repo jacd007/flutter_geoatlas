@@ -155,7 +155,8 @@ class _OsmTileLayerState extends State<OsmTileLayer> {
           minZoom: server.minZoom,
           maxZoom: server.maxZoom,
         ),
-        viewport: _viewport,
+        // A rotated map shows the corners of a larger north-up box.
+        viewport: camera.rotatedViewportSize(_viewport),
         buffer: widget.preloadBuffer.clamp(0, 2),
       ),
     );

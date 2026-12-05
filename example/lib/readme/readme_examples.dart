@@ -3,6 +3,8 @@
 // analyzer compiles this file, so the README cannot drift from the API.
 // ignore_for_file: avoid_print, unused_local_variable
 
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_geoatlas/flutter_geoatlas.dart';
 import 'package:material_ui/material_ui.dart';
@@ -155,6 +157,41 @@ abstract final class ReadmeExamples {
       }
     });
     // readme:end
+  }
+
+  /// Rotating the map.
+  static List<Widget> rotation(OsmMapController controller) {
+    // readme:rotation
+    // Two-finger twist and trackpad rotation are on by default.
+    const options = OsmMapOptions(
+      initialCamera: OsmMapCamera(
+        center: GeoLatLng(40.4168, -3.7038),
+        zoom: 15,
+        rotation: 30, // Degrees clockwise; 0 is north up.
+      ),
+      rotationThreshold: 15, // Twist needed before the map turns.
+      // enableRotation: false, // Turn the gesture off.
+    );
+
+    // In heading mode the next heading overrides these: call resetNorth()
+    // or set controller.isFollowingHeading.value = false first.
+    controller.moveTo(rotation: 90); // North on the right.
+    unawaited(controller.animateTo(rotation: 0)); // The short way round.
+    unawaited(controller.resetNorth()); // Same, and stops heading mode.
+    print(controller.rotation);
+
+    // Navigation style: the direction the user faces points up. The
+    // locate button switches between following and following with
+    // heading; the compass appears while the map is rotated.
+    final layers = [
+      const OsmUserLocationLayer(
+        follow: OsmUserLocationFollow.alwaysWithHeading,
+      ),
+      const OsmLocateButton(headingMode: true),
+      const OsmCompassButton(),
+    ];
+    // readme:end
+    return [OsmMap(options: options, controller: controller, layers: layers)];
   }
 
   /// GPS without a map.

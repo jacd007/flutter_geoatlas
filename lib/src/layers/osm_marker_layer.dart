@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../map/osm_map_controller.dart';
@@ -109,6 +111,8 @@ class _OsmMarkerLayerState extends State<OsmMarkerLayer> {
     // Camera values once per call, not per marker.
     final world = camera.worldSize;
     final center = camera.centerPixel;
+    final cos = math.cos(camera.rotationRadians);
+    final sin = math.sin(camera.rotationRadians);
     final area = (Offset.zero & size).inflate(size.shortestSide * 0.25);
     return [
       for (final marker in widget.markers)
@@ -117,6 +121,8 @@ class _OsmMarkerLayerState extends State<OsmMarkerLayer> {
                       world,
                       center,
                       size,
+                      cos: cos,
+                      sin: sin,
                     ) -
                     marker.anchor.alongSize(marker.size) &
                 marker.size)

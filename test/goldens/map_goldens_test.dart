@@ -27,6 +27,7 @@ void main() {
     WidgetTester tester,
     List<Widget> layers, {
     double zoom = 15,
+    double rotation = 0,
   }) async {
     tester.view
       ..physicalSize = size
@@ -40,7 +41,11 @@ void main() {
           child: OsmMap(
             controller: controller,
             options: OsmMapOptions(
-              initialCamera: OsmMapCamera(center: center, zoom: zoom),
+              initialCamera: OsmMapCamera(
+                center: center,
+                zoom: zoom,
+                rotation: rotation,
+              ),
             ),
             layers: layers,
           ),
@@ -185,6 +190,45 @@ void main() {
     await expectLater(
       find.byKey(const Key('map')),
       matchesGoldenFile('tile_fallback.png'),
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a rotated map: tiles and shapes turn, markers stay upright', (
+    tester,
+  ) async {
+    final parent = await tester.runAsync(quadrantTile);
+    final memory = OsmTileMemoryCache();
+    final server = OsmTileServer.openStreetMap(userAgent: 'test');
+    final tile = OsmTileCalculator.tileAt(center, 9);
+    memory.put('${server.cacheKey}|${tile.z}/${tile.x}/${tile.y}', parent!);
+    addTearDown(memory.clear);
+    await pumpMap(tester, zoom: 10, rotation: 30, [
+      OsmTileLayer(
+        server: server,
+        memoryCache: memory,
+        diskCache: const OsmTileNoDiskCache(),
+        downloader: FakeTileDownloader(),
+        showAttribution: false,
+      ),
+      const OsmPolygonLayer(
+        polygons: [
+          OsmPolygon(
+            points: [
+              GeoLatLng(40.50, -3.80),
+              GeoLatLng(40.50, -3.60),
+              GeoLatLng(40.34, -3.60),
+              GeoLatLng(40.34, -3.80),
+            ],
+          ),
+        ],
+      ),
+      const OsmMarkerLayer(markers: [OsmMarker(position: center)]),
+      const OsmCompassButton(),
+    ]);
+    await expectLater(
+      find.byKey(const Key('map')),
+      matchesGoldenFile('rotated_map.png'),
     );
     await tester.pumpWidget(const SizedBox());
   });

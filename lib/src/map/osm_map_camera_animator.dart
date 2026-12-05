@@ -28,7 +28,13 @@ final class OsmMapCameraAnimator {
   /// Whether a move or fling is running.
   bool get isAnimating => _controller.isAnimating;
 
-  /// Moves smoothly from the current camera to [target].
+  /// Moves smoothly from the current camera to [target], turning the
+  /// shorter way round.
+  ///
+  /// Only the values that differ between the start and [target] are
+  /// animated; the others are read from the current camera on every frame,
+  /// so another source (for example the compass turning the map) can keep
+  /// changing them during the move.
   Future<void> animateTo(
     OsmMapCamera target, {
     Duration duration = const Duration(milliseconds: 350),
@@ -37,20 +43,28 @@ final class OsmMapCameraAnimator {
     stop();
     final start = _read();
     // Shortest way round the antimeridian.
-    var lonDelta = target.center.longitude - start.center.longitude;
-    if (lonDelta > 180) lonDelta -= 360;
-    if (lonDelta < -180) lonDelta += 360;
+    final lonDelta = _shortestDelta(
+      target.center.longitude - start.center.longitude,
+    );
     final latDelta = target.center.latitude - start.center.latitude;
     final zoomDelta = target.zoom - start.zoom;
+    final rotationDelta = _shortestDelta(target.rotation - start.rotation);
+    final moves = lonDelta != 0 || latDelta != 0;
     _onTick = (value) {
       final t = curve.transform(value.clamp(0.0, 1.0));
+      final current = _read();
       _write(
         OsmMapCamera(
-          center: GeoLatLng.wrapped(
-            start.center.latitude + latDelta * t,
-            start.center.longitude + lonDelta * t,
-          ),
-          zoom: start.zoom + zoomDelta * t,
+          center: moves
+              ? GeoLatLng.wrapped(
+                  start.center.latitude + latDelta * t,
+                  start.center.longitude + lonDelta * t,
+                )
+              : current.center,
+          zoom: zoomDelta != 0 ? start.zoom + zoomDelta * t : current.zoom,
+          rotation: rotationDelta != 0
+              ? start.rotation + rotationDelta * t
+              : current.rotation,
         ),
       );
     };
@@ -86,6 +100,12 @@ final class OsmMapCameraAnimator {
   void stop() {
     _controller.stop();
     _onTick = null;
+  }
+
+  /// [degrees] wrapped into `(-180, 180]`: the shorter way round.
+  static double _shortestDelta(double degrees) {
+    final wrapped = degrees % 360;
+    return wrapped > 180 ? wrapped - 360 : wrapped;
   }
 
   /// Releases the ticker.

@@ -21,6 +21,8 @@ import 'osm_map_options.dart';
 /// OsmMap(controller: controller, layers: [...]);
 ///
 /// controller.animateTo(center: const GeoLatLng(48.8566, 2.3522), zoom: 14);
+/// controller.animateTo(rotation: 45); // turn the map 45° clockwise
+/// controller.resetNorth();
 /// ```
 ///
 /// It is a [ChangeNotifier]: listeners are called on every camera change,
@@ -60,17 +62,35 @@ class OsmMapController extends ChangeNotifier {
   /// Current zoom level.
   double get zoom => camera.zoom;
 
+  /// Degrees the map is turned clockwise, in `[0, 360)`. `0` is north up.
+  double get rotation => camera.rotation;
+
   /// Taps, long presses and camera moves, as a broadcast stream. Same
   /// events as `OsmMap.onEvent`.
   Stream<OsmMapEvent> get events => _events.stream;
 
   /// Whether an `OsmUserLocationLayer` with `OsmUserLocationFollow.always`
-  /// keeps the map centered on the user.
+  /// or `alwaysWithHeading` keeps the map centered on the user.
   ///
-  /// Becomes `false` as soon as the user moves the map by hand, so the map
-  /// does not fight their gestures. Set it back to `true` (an
+  /// Becomes `false` as soon as the user moves the map by hand (drag,
+  /// pinch, twist, double tap, mouse wheel or keyboard), so the map does
+  /// not fight their gestures. Set it back to `true` (an
   /// `OsmLocateButton` does) to follow again.
   final ValueNotifier<bool> isFollowingUser = ValueNotifier(true);
+
+  /// Whether the map turns with the user's heading, so the direction they
+  /// face points up. It only takes effect while [isFollowingUser] is
+  /// `true`: a pan pauses it, and resuming the follow resumes it.
+  ///
+  /// `OsmUserLocationFollow.alwaysWithHeading` turns it on; an
+  /// `OsmLocateButton` with `headingMode` toggles it. Twisting the map by
+  /// hand, an `OsmCompassButton` tap and [resetNorth] turn it off.
+  /// [moveTo] and [animateTo] do not, so the next heading overrides their
+  /// rotation; call [resetNorth] or set this to `false` first.
+  ///
+  /// Each heading update moves the camera with source `code`, so
+  /// `events` receives a start, move and end event for it.
+  final ValueNotifier<bool> isFollowingHeading = ValueNotifier(false);
 
   /// Problems to show the user (missing permission, location off, no
   /// network), reported by the layers. An `OsmMapStatusBanner` shows them.
@@ -97,24 +117,34 @@ class OsmMapController extends ChangeNotifier {
   /// Area currently visible.
   GeoLatLngBounds get visibleBounds => camera.visibleBounds(_viewportSize);
 
-  /// Jumps to [center] and/or [zoom] without animation.
-  void moveTo({GeoLatLng? center, double? zoom}) {
+  /// Jumps to [center], [zoom] and/or [rotation] (degrees clockwise)
+  /// without animation.
+  void moveTo({GeoLatLng? center, double? zoom, double? rotation}) {
     _animator?.stop();
-    setCamera(camera.copyWith(center: center, zoom: zoom));
+    setCamera(camera.copyWith(center: center, zoom: zoom, rotation: rotation));
   }
 
-  /// Moves smoothly to [center] and/or [zoom]. Completes when the animation
-  /// ends or is interrupted (for example by the user dragging the map).
+  /// Moves smoothly to [center], [zoom] and/or [rotation] (degrees
+  /// clockwise, turning the shorter way). Completes when the animation ends
+  /// or is interrupted (for example by the user dragging the map).
   Future<void> animateTo({
     GeoLatLng? center,
     double? zoom,
+    double? rotation,
     Duration duration = const Duration(milliseconds: 350),
     Curve curve = Curves.easeInOutCubic,
   }) => animateCamera(
-    camera.copyWith(center: center, zoom: zoom),
+    camera.copyWith(center: center, zoom: zoom, rotation: rotation),
     duration: duration,
     curve: curve,
   );
+
+  /// Turns the map back to north up, animated, and stops turning it with
+  /// the user's heading ([isFollowingHeading]).
+  Future<void> resetNorth() {
+    isFollowingHeading.value = false;
+    return animateTo(rotation: 0);
+  }
 
   /// Moves smoothly to [target], reporting the move as coming from
   /// [source]. Used by `OsmMap` for animated gestures (double tap,
@@ -143,7 +173,8 @@ class OsmMapController extends ChangeNotifier {
   /// Zooms out one level, animated.
   Future<void> zoomOut() => animateTo(zoom: zoom - 1);
 
-  /// Shows all of [bounds], leaving [padding] free around it.
+  /// Shows all of [bounds], leaving [padding] free around it. The rotation
+  /// is kept.
   Future<void> fitBounds(
     GeoLatLngBounds bounds, {
     EdgeInsets padding = const EdgeInsets.all(24),
@@ -154,6 +185,7 @@ class OsmMapController extends ChangeNotifier {
       _viewportSize,
       padding: padding,
       maxZoom: _options.maxZoom,
+      rotation: rotation,
     );
     if (!animate) {
       moveTo(center: target.center, zoom: target.zoom);
@@ -255,6 +287,7 @@ class OsmMapController extends ChangeNotifier {
     _animator?.stop();
     unawaited(_events.close());
     isFollowingUser.dispose();
+    isFollowingHeading.dispose();
     _issues.dispose();
     super.dispose();
   }
@@ -262,6 +295,7 @@ class OsmMapController extends ChangeNotifier {
   OsmMapCamera _constrained(OsmMapCamera camera) => _viewportSize.isEmpty
       ? camera.copyWith(
           zoom: camera.zoom.clamp(_options.minZoom, _options.maxZoom),
+          rotation: OsmMapCamera.normalizeRotation(camera.rotation),
         )
       : _options.constrain(camera, _viewportSize);
 }

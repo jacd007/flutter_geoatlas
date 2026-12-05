@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../layers/osm_tile_layer.dart';
 import '../tiles/osm_tile_server.dart';
+import '../ui/osm_compass_button.dart';
 import '../ui/osm_locate_button.dart';
 import '../ui/osm_map_status_banner.dart';
 import '../ui/osm_map_status_messages.dart';
@@ -57,8 +58,13 @@ class OsmMap extends StatefulWidget {
   ///   and keep following them until they pan or zoom the map themselves.
   ///   The "my location" button, which resumes following, is shown only in
   ///   this mode.
+  /// * [followHeading] (default `false`): also turn the map so the
+  ///   direction the user faces points up. The "my location" button then
+  ///   toggles this mode. It only matters with `followUser: true`.
   /// * [showUserLocation]: show the user position without following. It
   ///   only matters with `followUser: false`.
+  /// * [showCompass] (default `true`): a compass above the other buttons
+  ///   while the map is rotated; a tap turns it back to north up.
   /// * [showZoomButtons], [showStatusBanner], [tileServer] (default
   ///   OpenStreetMap) and [messages] (banner texts).
   ///
@@ -67,8 +73,10 @@ class OsmMap extends StatefulWidget {
   OsmMap.simple({
     super.key,
     bool followUser = true,
+    bool followHeading = false,
     bool showUserLocation = true,
     bool showZoomButtons = true,
+    bool showCompass = true,
     bool showStatusBanner = true,
     double followZoom = 16,
     OsmTileServer? tileServer,
@@ -83,20 +91,47 @@ class OsmMap extends StatefulWidget {
          ...layers,
          if (showUserLocation || followUser)
            OsmUserLocationLayer(
-             follow: followUser
-                 ? OsmUserLocationFollow.always
-                 : OsmUserLocationFollow.never,
+             follow: !followUser
+                 ? OsmUserLocationFollow.never
+                 : (followHeading
+                       ? OsmUserLocationFollow.alwaysWithHeading
+                       : OsmUserLocationFollow.always),
              followZoom: followZoom,
            ),
          if (showZoomButtons) const OsmZoomButtons(),
          if (followUser)
            OsmLocateButton(
-             padding: showZoomButtons
-                 ? const EdgeInsets.fromLTRB(12, 12, 12, 148)
-                 : const EdgeInsets.fromLTRB(12, 12, 12, 36),
+             padding: EdgeInsets.fromLTRB(
+               12,
+               12,
+               12,
+               _simpleButtonsBottom(zoomButtons: showZoomButtons),
+             ),
+             headingMode: followHeading,
+           ),
+         if (showCompass)
+           OsmCompassButton(
+             alignment: Alignment.bottomRight,
+             padding: EdgeInsets.fromLTRB(
+               12,
+               12,
+               12,
+               _simpleButtonsBottom(
+                 zoomButtons: showZoomButtons,
+                 locateButton: followUser,
+               ),
+             ),
            ),
          if (showStatusBanner) OsmMapStatusBanner(messages: messages),
        ];
+
+  /// Bottom margin of the next button in the right-hand column of
+  /// [OsmMap.simple], above the attribution (36), the zoom buttons
+  /// (89 + 23 gap) and the locate button (44 + 12 gap).
+  static double _simpleButtonsBottom({
+    required bool zoomButtons,
+    bool locateButton = false,
+  }) => 36 + (zoomButtons ? 112 : 0) + (locateButton ? 56 : 0);
 
   /// Layers drawn bottom to top, filling the map. Widgets implementing
   /// [OsmMapOverlay] (such as `OsmZoomButtons`) are drawn above all others

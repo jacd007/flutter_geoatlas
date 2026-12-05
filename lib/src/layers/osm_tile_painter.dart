@@ -15,7 +15,8 @@ import '../tiles/osm_tile_server.dart';
 /// Repaints on camera changes and tile arrivals without rebuilding any
 /// widget. A tile not loaded yet is drawn from an ancestor tile (up to
 /// [maxFallbackLevels] zoom levels up), enlarged, so the map never shows
-/// empty holes while zooming in.
+/// empty holes while zooming in. A rotated map is painted north up and
+/// turned around the center of the viewport.
 final class OsmTilePainter extends CustomPainter {
   /// Creates the painter.
   OsmTilePainter({
@@ -51,7 +52,7 @@ final class OsmTilePainter extends CustomPainter {
       center: camera.center,
       zoom: camera.zoom,
       tileZoom: tileZoom,
-      viewport: size,
+      viewport: camera.rotatedViewportSize(size),
     );
     final scale = math.pow(2, camera.zoom - tileZoom).toDouble();
     final centerPixel = GeoWebMercatorProjection.toWorldPixel(
@@ -61,10 +62,19 @@ final class OsmTilePainter extends CustomPainter {
     final halfWidth = size.width / 2;
     final halfHeight = size.height / 2;
     final paint = Paint()..filterQuality = FilterQuality.medium;
+    final rotated = camera.rotation != 0;
+    if (rotated) {
+      canvas
+        ..save()
+        ..translate(halfWidth, halfHeight)
+        ..rotate(camera.rotationRadians)
+        ..translate(-halfWidth, -halfHeight);
+    }
 
     for (final tile in tiles) {
-      // Rounded edges avoid hairline seams between tiles.
-      final destination = Rect.fromLTRB(
+      // Rounded edges avoid hairline seams between tiles. On a turned
+      // canvas the edges are antialiased, so tiles overlap half a pixel.
+      final rect = Rect.fromLTRB(
         ((tile.x * _tileSize - centerPixel.dx) * scale + halfWidth)
             .roundToDouble(),
         ((tile.y * _tileSize - centerPixel.dy) * scale + halfHeight)
@@ -74,6 +84,7 @@ final class OsmTilePainter extends CustomPainter {
         (((tile.y + 1) * _tileSize - centerPixel.dy) * scale + halfHeight)
             .roundToDouble(),
       );
+      final destination = rotated ? rect.inflate(0.5) : rect;
       final image = loader.imageFor(tile);
       if (image != null) {
         canvas.drawImageRect(
@@ -86,6 +97,7 @@ final class OsmTilePainter extends CustomPainter {
       }
       _paintFallback(canvas, tile.wrapped(), destination, paint);
     }
+    if (rotated) canvas.restore();
   }
 
   void _paintFallback(

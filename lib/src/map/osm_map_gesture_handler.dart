@@ -27,6 +27,9 @@ final class OsmMapGestureHandler {
   OsmMapCamera? _scaleStartCamera;
   Offset _lastFocal = Offset.zero;
   bool _wasScaling = false;
+  // Twist (degrees) at which the rotation passed the threshold, or null
+  // while it has not.
+  double? _rotationStart;
   Offset? _doubleTapPosition;
   int? _moveId;
 
@@ -38,11 +41,13 @@ final class OsmMapGestureHandler {
     _scaleStartCamera = controller.camera;
     _lastFocal = details.localFocalPoint;
     _wasScaling = false;
+    _rotationStart = null;
     _moveId = controller.beginMove(OsmMapMoveSource.gesture);
   }
 
-  /// Drag or pinch in progress: pans by the focal point movement and zooms
-  /// around it.
+  /// Drag, pinch or twist in progress: pans by the focal point movement,
+  /// zooms around it and, once the twist passes the threshold, turns the
+  /// map around it.
   void onScaleUpdate(ScaleUpdateDetails details) {
     final start = _scaleStartCamera;
     if (start == null) return;
@@ -57,12 +62,32 @@ final class OsmMapGestureHandler {
       final newZoom = start.zoom + math.log(details.scale) / math.ln2;
       camera = camera.zoomAround(details.localFocalPoint, newZoom, _viewport);
     }
+    if (options.enableRotation && details.pointerCount >= 2) {
+      // Positive is clockwise, like the camera rotation.
+      final twist = details.rotation * 180 / math.pi;
+      var rotationStart = _rotationStart;
+      if (rotationStart == null && twist.abs() > options.rotationThreshold) {
+        // Start from the current twist, so the map does not jump by the
+        // threshold.
+        rotationStart = _rotationStart = twist;
+        controller.isFollowingHeading.value = false;
+      }
+      if (rotationStart != null) {
+        _wasScaling = true;
+        camera = camera.rotateAround(
+          details.localFocalPoint,
+          start.rotation + twist - rotationStart,
+          _viewport,
+        );
+      }
+    }
     controller.setCamera(camera);
   }
 
   /// End of a drag or pinch: starts a fling after a quick drag.
   void onScaleEnd(ScaleEndDetails details) {
     _scaleStartCamera = null;
+    _rotationStart = null;
     final moveId = _moveId;
     _moveId = null;
     if (moveId == null) return;

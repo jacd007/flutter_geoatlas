@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import '../geo/geo_lat_lng.dart';
@@ -26,19 +27,23 @@ abstract final class OsmShapeProjector {
 
   /// Screen position of a normalized single point, using the world copy
   /// nearest to the camera. [world] and [center] are `camera.worldSize`
-  /// and `camera.centerPixel`, computed once per frame by the caller.
+  /// and `camera.centerPixel`; [cos] and [sin] are those of
+  /// `camera.rotationRadians`. The caller computes them once per frame.
   static Offset pointToScreen(
     Offset normalized,
     double world,
     Offset center,
-    Size viewport,
-  ) {
+    Size viewport, {
+    double cos = 1,
+    double sin = 0,
+  }) {
     var dx = normalized.dx * world - center.dx;
     if (dx > world / 2) dx -= world;
     if (dx < -world / 2) dx += world;
+    final dy = normalized.dy * world - center.dy;
     return Offset(
-      dx + viewport.width / 2,
-      normalized.dy * world - center.dy + viewport.height / 2,
+      dx * cos - dy * sin + viewport.width / 2,
+      dx * sin + dy * cos + viewport.height / 2,
     );
   }
 
@@ -101,12 +106,21 @@ abstract final class OsmShapeProjector {
     return (bounds.center.dx - centerX).roundToDouble();
   }
 
-  /// Screen rectangle of normalized [bounds] for [camera] in [viewport].
+  /// Screen rectangle containing normalized [bounds] for [camera] in
+  /// [viewport] (larger than the shape when the map is rotated).
   static Rect screenBounds(Rect bounds, OsmMapCamera camera, Size viewport) {
     final transform = OsmShapeTransform(camera, viewport, bounds);
-    return Rect.fromPoints(
+    final corners = [
       transform.apply(bounds.topLeft),
+      transform.apply(bounds.topRight),
+      transform.apply(bounds.bottomLeft),
       transform.apply(bounds.bottomRight),
+    ];
+    return Rect.fromLTRB(
+      corners.map((c) => c.dx).reduce(math.min),
+      corners.map((c) => c.dy).reduce(math.min),
+      corners.map((c) => c.dx).reduce(math.max),
+      corners.map((c) => c.dy).reduce(math.max),
     );
   }
 

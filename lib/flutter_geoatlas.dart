@@ -54,6 +54,7 @@ export 'src/tiles/osm_tile_server.dart';
 export 'src/tiles/osm_tile_status.dart';
 export 'src/tiles/osm_tile_url_template.dart';
 export 'src/ui/osm_attribution.dart';
+export 'src/ui/osm_compass_button.dart';
 export 'src/ui/osm_control_colors.dart';
 export 'src/ui/osm_default_marker.dart';
 export 'src/ui/osm_icon.dart';

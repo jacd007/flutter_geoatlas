@@ -2,10 +2,12 @@
 
 Three screens:
 
-- **OsmMap.simple** (home): the one-line map that follows the user.
+- **OsmMap.simple** (home): the one-line map that follows the user, with a
+  compass that appears when the map is rotated.
 - **Layers**: tiles, an area, a route, markers with a
-  `markerBuilder`, the user position and zoom buttons. Tap shapes and
-  markers, or long-press the map.
+  `markerBuilder`, the user position, zoom buttons and a compass. Tap shapes and
+  markers, long-press the map, or twist two fingers to rotate it (the
+  compass turns it back north).
 - **GPS demo**: permission, single position and position stream, without a
   map.
 

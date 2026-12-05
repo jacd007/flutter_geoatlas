@@ -19,9 +19,12 @@ final class OsmMapOptions {
     this.enableScrollWheelZoom = true,
     this.enableKeyboard = true,
     this.enableFling = true,
+    this.enableRotation = true,
+    this.rotationThreshold = 10,
     this.backgroundColor = const Color(0xFFE5E3DF),
   }) : assert(minZoom >= 0, 'minZoom must not be negative'),
-       assert(minZoom <= maxZoom, 'minZoom must not exceed maxZoom');
+       assert(minZoom <= maxZoom, 'minZoom must not exceed maxZoom'),
+       assert(rotationThreshold >= 0, 'rotationThreshold must not be negative');
 
   /// Camera when the map first appears.
   final OsmMapCamera initialCamera;
@@ -51,26 +54,38 @@ final class OsmMapOptions {
   /// Keep gliding after a quick drag.
   final bool enableFling;
 
+  /// Twist two fingers, or rotate on the trackpad, to turn the map.
+  /// `OsmMapController` can rotate the map even when this is off.
+  final bool enableRotation;
+
+  /// Degrees two fingers must twist before the map starts turning, so a
+  /// pinch to zoom does not rotate it by accident.
+  final double rotationThreshold;
+
   /// Color shown where tiles are missing or still loading.
   final Color backgroundColor;
 
-  /// Returns [camera] with its zoom inside `[minZoom, maxZoom]` and its
-  /// center moved so no empty space shows above or below the world.
+  /// Returns [camera] with its zoom inside `[minZoom, maxZoom]`, its
+  /// rotation in `[0, 360)` and its center moved so no empty space shows
+  /// above or below the world (also in the corners of a rotated map).
   OsmMapCamera constrain(OsmMapCamera camera, Size viewport) {
     final zoom = camera.zoom.clamp(minZoom, maxZoom);
+    final rotation = OsmMapCamera.normalizeRotation(camera.rotation);
     final world = GeoWebMercatorProjection.worldSize(zoom);
     final pixel = GeoWebMercatorProjection.toWorldPixel(camera.center, zoom);
-    final half = viewport.height / 2;
-    final y = world <= viewport.height
-        ? world / 2
-        : pixel.dy.clamp(half, world - half);
-    if (zoom == camera.zoom && y == pixel.dy) return camera;
+    final height = camera.rotatedViewportSize(viewport).height;
+    final half = height / 2;
+    final y = world <= height ? world / 2 : pixel.dy.clamp(half, world - half);
+    if (zoom == camera.zoom && y == pixel.dy && rotation == camera.rotation) {
+      return camera;
+    }
     return OsmMapCamera(
       center: GeoWebMercatorProjection.fromWorldPixel(
         Offset(pixel.dx, y),
         zoom,
       ),
       zoom: zoom,
+      rotation: rotation,
     );
   }
 
@@ -86,6 +101,8 @@ final class OsmMapOptions {
       other.enableScrollWheelZoom == enableScrollWheelZoom &&
       other.enableKeyboard == enableKeyboard &&
       other.enableFling == enableFling &&
+      other.enableRotation == enableRotation &&
+      other.rotationThreshold == rotationThreshold &&
       other.backgroundColor == backgroundColor;
 
   @override
@@ -99,6 +116,8 @@ final class OsmMapOptions {
     enableScrollWheelZoom,
     enableKeyboard,
     enableFling,
+    enableRotation,
+    rotationThreshold,
     backgroundColor,
   );
 }
