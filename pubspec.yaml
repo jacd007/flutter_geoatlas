@@ -3,10 +3,16 @@ description: >-
   OpenStreetMap maps and device GPS for Flutter: tiles, markers, polylines,
   polygons, user location, compass and geodesy. Zero third-party dependencies.
 version: 0.1.0
-# Remove when ready to publish on pub.dev.
-publish_to: none
 repository: https://github.com/jacd007/flutter_geoatlas
 issue_tracker: https://github.com/jacd007/flutter_geoatlas/issues
+
+screenshots:
+  - description: Dragging and zooming the map, then markers, a route and an area.
+    path: doc/screenshots/showcase.gif
+  - description: OsmMap.simple centered on the user's position.
+    path: doc/screenshots/simple_map.png
+  - description: Markers, a polyline route and a polygon over OpenStreetMap tiles.
+    path: doc/screenshots/layers.png
 
 topics:
   - maps

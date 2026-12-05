@@ -12,6 +12,7 @@ class GeoatlasExampleApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'flutter_geoatlas',
+    debugShowCheckedModeBanner: false,
     theme: ThemeData(colorSchemeSeed: Colors.teal),
     home: const SimpleMapPage(),
   );

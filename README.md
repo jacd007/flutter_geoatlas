@@ -13,6 +13,16 @@ permission, centers on the user and follows them, with zoom buttons, a
 "my location" button and a banner for permission or connection problems.
 (`followUser` is `true` by default; it is written out here for clarity.)
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/jacd007/flutter_geoatlas/main/doc/screenshots/showcase.gif" width="260" alt="The example app: dragging and zooming the map, centering on the user and opening the layers page">
+  <img src="https://raw.githubusercontent.com/jacd007/flutter_geoatlas/main/doc/screenshots/simple_map.png" width="260" alt="OsmMap.simple centered on the user, with zoom and my-location buttons">
+  <img src="https://raw.githubusercontent.com/jacd007/flutter_geoatlas/main/doc/screenshots/layers.png" width="260" alt="Markers, a walking route and a park area drawn over OpenStreetMap tiles">
+</p>
+
+The [example app](example/) on an iOS simulator: `OsmMap.simple` following
+the user, then markers, a route and an area. Regenerate these images with
+`tool/capture_showcase.sh`.
+
 ## Features
 
 - **Map**: OpenStreetMap (or any slippy-map) raster tiles; drag, fling,
@@ -67,14 +77,6 @@ Minimums: Android 7.0 (API 24), iOS 15, macOS 12, Flutter 3.47.
 ```yaml
 dependencies:
   flutter_geoatlas: ^0.1.0
-```
-
-Until the first version is on pub.dev, depend on the repository instead:
-
-```yaml
-dependencies:
-  flutter_geoatlas:
-    git: https://github.com/jacd007/flutter_geoatlas
 ```
 
 The package does not use Material or Cupertino: the map controls draw

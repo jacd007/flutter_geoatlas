@@ -27,3 +27,7 @@ flutter test integration_test/tiles_test.dart    # real tiles (network)
 flutter test integration_test/gps_test.dart      # simulated GPS position
 flutter test integration_test/compass_test.dart  # device compass
 ```
+
+`integration_test/showcase_test.dart` drives the app for the README
+screenshots and GIF; run it through `tool/capture_showcase.sh` from the
+package root, with an iOS simulator booted.
